@@ -1,179 +1,205 @@
 import * as React from 'react';
-import { View, Pressable } from 'react-native';
-import { Text } from '@/components/ui/text';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
+import { View, TextInput } from 'react-native';
+import { MinusIcon, PlusIcon, SlidersHorizontalIcon } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { Icon } from '@/components/ui/icon';
-import { MinusIcon, PlusIcon, Settings2Icon } from 'lucide-react-native';
+import { Switch } from '@/components/ui/switch';
+import { T, Tap, useTheme, radius, space, fontFamily } from '@/lib/design/primitives';
+import { tint } from '@/lib/design/tokens';
 import type { Event } from '@/types/events';
 import { getEventValue, setEventValue } from '@/db/operations/events';
 import { formatDate } from '@/lib/date-utils';
-import { router } from 'expo-router';
 
 interface EventTrackerProps {
   event: Event;
   date: Date;
 }
 
+/**
+ * One tracked event for one day.
+ *
+ * The row carries the event's own colour as a spine so a long list stays
+ * scannable, and fills faintly once logged so "done today" is visible at a
+ * glance without a badge or a tick. Numbers are mono so a column of them lines
+ * up. The settings affordance is deliberately quiet: it is used rarely and
+ * should not compete with the control that is used daily.
+ */
 export function EventTracker({ event, date }: EventTrackerProps) {
+  const { c, isDark } = useTheme();
   const [value, setValue] = React.useState<string>('');
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [loading, setLoading] = React.useState(true);
   const dateStr = formatDate(date);
 
-  // Load existing value
   React.useEffect(() => {
-    const loadValue = async () => {
-      setIsLoading(true);
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
       try {
-        const eventValue = await getEventValue(event.id, dateStr);
-        if (eventValue) {
-          setValue(eventValue.value);
-        } else {
-          // Set default based on type
-          setValue(event.type === 'boolean' ? 'false' : '');
-        }
-      } catch (error) {
-        console.error('Failed to load event value:', error);
+        const existing = await getEventValue(event.id, dateStr);
+        if (cancelled) return;
+        setValue(existing ? existing.value : event.type === 'boolean' ? 'false' : '');
+      } catch (err) {
+        console.error('Failed to load event value:', err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setLoading(false);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    loadValue();
   }, [event.id, dateStr]);
 
-  // Auto-save value changes
-  const saveValue = React.useCallback(
-    async (newValue: string) => {
+  const save = React.useCallback(
+    async (next: string) => {
       try {
-        await setEventValue(event.id, dateStr, newValue);
-      } catch (error) {
-        console.error('Failed to save event value:', error);
+        await setEventValue(event.id, dateStr, next);
+      } catch (err) {
+        console.error('Failed to save event value:', err);
       }
     },
     [event.id, dateStr]
   );
 
-  const handleBooleanChange = async (checked: boolean) => {
-    const newValue = checked.toString();
-    setValue(newValue);
-    await saveValue(newValue);
+  const commit = (next: string) => {
+    setValue(next);
+    void save(next);
   };
 
-  const handleNumberChange = async (newValue: string) => {
-    // Only allow integers (no decimals)
-    if (newValue === '' || /^\d+$/.test(newValue)) {
-      setValue(newValue);
-      await saveValue(newValue);
-    }
-  };
+  const num = value === '' ? 0 : Number(value);
+  const filled =
+    event.type === 'boolean'
+      ? value === 'true'
+      : event.type === 'number'
+        ? value !== '' && num > 0
+        : value.trim() !== '';
 
-  const handleNumberIncrement = async () => {
-    const currentNum = value === '' ? 0 : Number(value);
-    const newValue = (currentNum + 1).toString();
-    setValue(newValue);
-    await saveValue(newValue);
-  };
-
-  const handleNumberDecrement = async () => {
-    const currentNum = value === '' ? 0 : Number(value);
-    const newValue = Math.max(0, currentNum - 1).toString();
-    setValue(newValue);
-    await saveValue(newValue);
-  };
-
-  const handleTextChange = async (newValue: string) => {
-    setValue(newValue);
-    await saveValue(newValue);
-  };
-
-  if (isLoading) {
+  if (loading) {
     return (
       <View
-        className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-4"
-        style={{ borderLeftWidth: 4, borderLeftColor: event.color }}
-      >
-        <Text className="text-[#737373] dark:text-[#a3a3a3]">Loading...</Text>
-      </View>
+        style={{
+          height: 68,
+          borderRadius: radius.surface,
+          backgroundColor: c.surface,
+          borderWidth: 1,
+          borderColor: c.line,
+          borderLeftWidth: 3,
+          borderLeftColor: c.line,
+        }}
+      />
     );
   }
 
-  const hasValue = event.type === 'boolean'
-    ? value === 'true'
-    : event.type === 'number'
-    ? value !== '' && parseFloat(value) > 0
-    : value.trim() !== '';
-
-  return (
-    <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-3 flex-row items-center" style={{ borderLeftWidth: 4, borderLeftColor: event.color }}>
-      {/* Event Name */}
-      <View className="flex-1 mr-3">
-        <Text className="font-semibold text-base text-[#0a0a0a] dark:text-[#fafafa]">{event.name}</Text>
-        {event.unit && (
-          <Text className="text-xs text-[#737373] dark:text-[#a3a3a3]">{event.unit}</Text>
-        )}
+  const Body = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: filled ? tint(event.color, 0.055, isDark) : c.surface,
+        borderRadius: radius.surface,
+        borderWidth: 1,
+        borderColor: filled ? tint(event.color, 0.22, isDark) : c.line,
+        borderLeftWidth: 3,
+        borderLeftColor: event.color,
+        paddingLeft: space.lg,
+        paddingRight: space.sm,
+        paddingVertical: space.md,
+        minHeight: 68,
+      }}>
+      <View style={{ flex: 1, paddingRight: space.md }}>
+        <T variant="bodyStrong" numberOfLines={1}>
+          {event.name}
+        </T>
+        {event.unit ? (
+          <T variant="micro" tone="faint" uppercase style={{ marginTop: 2 }}>
+            {event.unit}
+          </T>
+        ) : null}
       </View>
 
-      {/* Input Widget */}
-      <View className="flex-row items-center gap-2">
-        {/* Boolean Widget */}
-        {event.type === 'boolean' && (
-          <Switch
-            checked={value === 'true'}
-            onCheckedChange={handleBooleanChange}
-          />
-        )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        {event.type === 'boolean' ? (
+          <Switch checked={value === 'true'} onCheckedChange={(on) => commit(String(on))} />
+        ) : null}
 
-        {/* Number Widget */}
-        {event.type === 'number' && (
-          <>
-            <Button
-              size="icon"
-              variant="outline"
-              onPress={handleNumberDecrement}
-              disabled={value === '' || Number(value) <= 0}
-              className="h-10 w-10"
-            >
-              <Icon as={MinusIcon} className="size-4" />
-            </Button>
-            <Input
+        {event.type === 'number' ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: c.surfaceAlt,
+              borderRadius: radius.control,
+              padding: 3,
+            }}>
+            <Tap
+              onPress={() => commit(String(Math.max(0, num - 1)))}
+              disabled={num <= 0}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon as={MinusIcon} size={16} color={num <= 0 ? c.textFaint : c.text} />
+            </Tap>
+            <TextInput
               value={value}
-              onChangeText={handleNumberChange}
+              onChangeText={(next) => {
+                if (next === '' || /^\d+$/.test(next)) commit(next);
+              }}
               keyboardType="number-pad"
               placeholder="0"
-              className="text-center native:h-10 w-20 text-base font-semibold"
+              placeholderTextColor={c.textFaint}
+              selectionColor={c.accent}
+              style={{
+                width: 54,
+                textAlign: 'center',
+                color: c.text,
+                fontFamily: fontFamily.mono,
+                fontSize: 17,
+                fontWeight: '600',
+                paddingVertical: 0,
+              }}
             />
-            <Button
-              size="icon"
-              variant="outline"
-              onPress={handleNumberIncrement}
-              className="h-10 w-10"
-            >
-              <Icon as={PlusIcon} className="size-4" />
-            </Button>
-          </>
-        )}
+            <Tap
+              onPress={() => commit(String(num + 1))}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon as={PlusIcon} size={16} color={c.text} />
+            </Tap>
+          </View>
+        ) : null}
 
-        {/* String Widget */}
-        {event.type === 'string' && (
-          <Input
+        {event.type === 'string' ? (
+          <TextInput
             value={value}
-            onChangeText={handleTextChange}
-            placeholder="Enter text..."
-            className="native:h-10 w-40 text-sm"
+            onChangeText={commit}
+            placeholder="Add a note"
+            placeholderTextColor={c.textFaint}
+            selectionColor={c.accent}
+            style={{
+              width: 150,
+              color: c.text,
+              fontFamily: fontFamily.sans,
+              fontSize: 15,
+              backgroundColor: c.surfaceAlt,
+              borderRadius: radius.control,
+              paddingHorizontal: space.md,
+              paddingVertical: 10,
+            }}
           />
-        )}
+        ) : null}
 
-        {/* Settings Button */}
-        <Button
-          size="icon"
-          variant="ghost"
-          onPress={() => router.push({ pathname: '/edit-event' as any, params: { id: event.id.toString() } })}
-          className="h-10 w-10"
-        >
-          <Icon as={Settings2Icon} className="size-4 text-[#737373] dark:text-[#a3a3a3]" />
-        </Button>
+        <Tap
+          onPress={() =>
+            router.push({ pathname: '/edit-event' as any, params: { id: String(event.id) } })
+          }
+          style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon as={SlidersHorizontalIcon} size={15} color={c.textFaint} />
+        </Tap>
       </View>
     </View>
+  );
+
+  // A yes/no row is easier to hit anywhere than on a small switch, so the whole
+  // row toggles. Rows with their own text or number input do not, because a tap
+  // there has to reach the field.
+  return event.type === 'boolean' ? (
+    <Tap onPress={() => commit(String(value !== 'true'))}>{Body}</Tap>
+  ) : (
+    Body
   );
 }

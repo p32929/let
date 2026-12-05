@@ -18,7 +18,10 @@
     "build:all": "node scripts/build.js all",
     "build:apk:install": "npx expo prebuild && cd android && ./gradlew installRelease && cd ..",
     "predeploy": "yarn build:web",
-    "deploy": "gh-pages -d dist"
+    "deploy": "gh-pages -d dist",
+    "verify:stats": "node --experimental-strip-types --import ./scripts/register-ts.mjs lib/stats/__check__.ts && node --experimental-strip-types --import ./scripts/register-ts.mjs lib/stats/__check_tests__.ts && node --experimental-strip-types --import ./scripts/register-ts.mjs lib/stats/__check_models__.ts",
+    "verify:engine": "node --experimental-strip-types --import ./scripts/register-ts.mjs lib/prediction/__check_engine__.ts && node --experimental-strip-types --import ./scripts/register-ts.mjs lib/prediction/__check_patterns__.ts && node --experimental-strip-types --import ./scripts/register-ts.mjs lib/prediction/__check_sample__.ts",
+    "verify": "yarn typecheck && yarn verify:stats && yarn verify:engine"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
