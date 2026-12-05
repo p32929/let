@@ -83,43 +83,64 @@ export interface Palette {
   caution: string;
 }
 
+// A calm, cool neutral with one indigo accent. Event colours carry the data,
+// so the chrome stays quiet and never competes with them.
 const light: Palette = {
-  bg: '#FBFAF8',
+  bg: '#F5F6FA',
   surface: '#FFFFFF',
-  surfaceAlt: '#F4F2EE',
-  line: '#E6E2DB',
-  lineStrong: '#D3CEC4',
-  text: '#15130F',
-  textMuted: '#6B655C',
-  textFaint: '#9A9289',
-  accent: '#C2410C',
-  accentSoft: '#FDEDE4',
+  surfaceAlt: '#EEF0F5',
+  line: '#E2E5EC',
+  lineStrong: '#CBD0DB',
+  text: '#121826',
+  textMuted: '#566074',
+  textFaint: '#8A92A3',
+  accent: '#4F46E5',
+  accentSoft: '#ECEBFD',
   accentText: '#FFFFFF',
-  inverse: '#15130F',
-  inverseText: '#FBFAF8',
+  inverse: '#121826',
+  inverseText: '#FFFFFF',
   positive: '#15803D',
-  negative: '#B91C1C',
+  negative: '#DC2626',
   caution: '#B45309',
 };
 
 const dark: Palette = {
-  bg: '#0C0C0D',
-  surface: '#141415',
-  surfaceAlt: '#1D1D1F',
-  line: '#2A2A2C',
-  lineStrong: '#3A3A3D',
-  text: '#F2F0ED',
-  textMuted: '#9D978E',
-  textFaint: '#6E6962',
-  accent: '#F97316',
-  accentSoft: '#2A1709',
-  accentText: '#15130F',
-  inverse: '#F2F0ED',
-  inverseText: '#15130F',
+  bg: '#0B0E14',
+  surface: '#141822',
+  surfaceAlt: '#1C2130',
+  line: '#252B3A',
+  lineStrong: '#353C4F',
+  text: '#ECEFF6',
+  textMuted: '#A2AABB',
+  textFaint: '#6C7488',
+  accent: '#8B8CF8',
+  accentSoft: '#1F2148',
+  accentText: '#0B0E14',
+  inverse: '#ECEFF6',
+  inverseText: '#0B0E14',
   positive: '#4ADE80',
   negative: '#F87171',
   caution: '#FBBF24',
 };
+
+/**
+ * Event colours: twelve clearly different hues that read well on both themes.
+ * No near-duplicates, so two events never look alike.
+ */
+export const EVENT_COLORS = [
+  '#4F46E5', // indigo
+  '#2563EB', // blue
+  '#0891B2', // cyan
+  '#0D9488', // teal
+  '#16A34A', // green
+  '#65A30D', // lime
+  '#CA8A04', // amber
+  '#EA580C', // orange
+  '#DC2626', // red
+  '#DB2777', // pink
+  '#9333EA', // purple
+  '#64748B', // slate
+] as const;
 
 export const palettes = { light, dark };
 

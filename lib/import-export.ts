@@ -53,22 +53,10 @@ export async function exportData(): Promise<ExportData> {
   // Get all event values (pass empty string to get all)
   const values = await getEventValuesForDate('');
 
-  // Filter out default values to reduce file size:
-  // - Boolean: skip "false"
-  // - Number: skip "0"
-  // - String: skip empty strings
+  // Every saved row is a real answer, so all of them are exported: a logged
+  // "No" or 0 is information. Only blank rows (not answers) are skipped.
   const allEventValues = values
-    .filter((v) => {
-      const eventType = eventIdToType.get(v.eventId);
-      if (!eventType) return false;
-
-      // Skip default values
-      if (eventType === 'boolean' && v.value === 'false') return false;
-      if (eventType === 'number' && (v.value === '0' || v.value === '0.0')) return false;
-      if (eventType === 'string' && v.value === '') return false;
-
-      return true;
-    })
+    .filter((v) => eventIdToType.has(v.eventId) && v.value.trim() !== '')
     .map((v) => ({
       eventIndex: eventIdToIndex.get(v.eventId) ?? 0,
       date: v.date,

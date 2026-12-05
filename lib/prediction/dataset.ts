@@ -70,7 +70,7 @@ export function buildPanel(
   events: Event[],
   values: EventValue[],
   today: Date,
-  gapPolicy: GapPolicy = 'active-days-are-no'
+  gapPolicy: GapPolicy = 'missing'
 ): Panel | null {
   if (events.length === 0 || values.length === 0) return null;
 

@@ -12,6 +12,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import * as React from 'react';
 import { storage } from '@/lib/storage';
 import { ErrorBoundary as CustomErrorBoundary } from '@/components/ErrorBoundary';
+import { palettes } from '@/lib/design/tokens';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -25,25 +26,23 @@ export default function RootLayout() {
   const activeColorScheme = colorScheme ?? systemColorScheme ?? 'light';
   const isDark = activeColorScheme === 'dark';
 
-  console.log('[Theme] Current scheme:', { activeColorScheme, isDark, colorScheme, systemColorScheme });
+  const c = isDark ? palettes.dark : palettes.light;
 
   return (
     <CustomErrorBoundary>
       <KeyboardProvider>
         <GestureHandlerRootView
-          style={{ flex: 1, backgroundColor: isDark ? '#0a0a0a' : '#ffffff' }}
+          style={{ flex: 1, backgroundColor: c.bg }}
         >
           <ThemeProvider value={NAV_THEME[activeColorScheme]}>
-            <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={isDark ? '#0a0a0a' : '#ffffff'} />
+            <StatusBar style={isDark ? 'light' : 'dark'} backgroundColor={c.bg} />
             <Stack
               screenOptions={{
-                headerStyle: {
-                  backgroundColor: isDark ? '#0a0a0a' : '#ffffff',
-                },
-                headerTintColor: isDark ? '#fafafa' : '#0a0a0a',
-                contentStyle: {
-                  backgroundColor: isDark ? '#0a0a0a' : '#ffffff',
-                },
+                headerStyle: { backgroundColor: c.bg },
+                headerShadowVisible: false,
+                headerTintColor: c.text,
+                headerTitleStyle: { fontWeight: '700' },
+                contentStyle: { backgroundColor: c.bg },
               }}
             />
             <PortalHost />

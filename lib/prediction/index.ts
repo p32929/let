@@ -32,7 +32,7 @@ const LOOKBACK_DAYS = 730;
  * default-filled variant , so that gaps stay gaps.
  */
 export async function loadPanel(
-  gapPolicy: GapPolicy = 'active-days-are-no',
+  gapPolicy: GapPolicy = 'missing',
   now: Date = new Date()
 ): Promise<Panel | null> {
   const events = await getEvents();

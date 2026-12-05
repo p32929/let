@@ -11,16 +11,27 @@ const ev = (id: number, type: Event['type'], name: string): Event => ({
 });
 const day = (i: number) => format(subDays(t, i), 'yyyy-MM-dd');
 
-// 1. Too little data: nothing predicted, says how many days are missing.
+// 1. Too little data: nothing predicted, says how many answered days are missing.
 const few = forecast([{ event: ev(1, 'boolean', 'Gym'), values: [{ date: day(4), value: 'true' }] }], today);
 assert.equal(few[0].days.length, 0);
-assert.equal(few[0].daysNeeded, MIN_DAYS - 5);
+assert.equal(few[0].daysNeeded, MIN_DAYS - 1);
 
 // A new event next to an old one still needs its own 14 days.
 const old = Array.from({ length: 70 }, (_, i) => ({ date: day(i), value: 'true' }));
 const fresh = { ...ev(5, 'boolean', 'New'), createdAt: subDays(t, 4) };
 const [, n] = forecast([{ event: ev(1, 'boolean', 'Old'), values: old }, { event: fresh, values: [{ date: day(0), value: 'true' }] }], today);
-assert.equal(n.daysNeeded, MIN_DAYS - 5);
+assert.equal(n.daysNeeded, MIN_DAYS - 1);
+
+// Days you did not answer are unknown, never a "no": 20 Yes answers spread over
+// 60 days (the rest unanswered) means "yes whenever you answered", not 33%.
+const sparse = Array.from({ length: 20 }, (_, i) => ({ date: day(i * 3), value: 'true' }));
+const [sp] = forecast([{ event: ev(6, 'boolean', 'Walk'), values: sparse }], today);
+assert.equal(sp.trackedDays, 20);
+assert.ok(sp.days.every(d => d.probability > 0.9), 'unanswered days must not dilute the chance');
+assert.equal(sp.past.filter(p => p.value === null).length, 9, 'unanswered days stay empty in the past view');
+// A blank text answer is not an answer.
+const blank = forecast([{ event: ev(7, 'string', 'Note'), values: [{ date: day(0), value: '  ' }] }], today);
+assert.equal(blank[0].trackedDays, 0);
 
 // 2. Weekday habit: gym on every Monday for 10 weeks, never otherwise.
 const gym = Array.from({ length: 70 }, (_, i) => ({ date: day(i), value: getDay(subDays(t, i)) === 1 ? 'true' : 'false' }));

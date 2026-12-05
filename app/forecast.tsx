@@ -154,7 +154,7 @@ export default function ForecastScreen() {
             </View>
             <View className={`${card} p-4 mb-6 gap-3`}>
               {ready.map(f => {
-                const max = Math.max(1, ...f.past.map(p => p.value));
+                const max = Math.max(1, ...f.past.map(p => p.value ?? 0));
                 return (
                   <View key={f.event.id}>
                     <Text className={`text-xs mb-1 ${title}`} numberOfLines={1}>{f.event.name}</Text>

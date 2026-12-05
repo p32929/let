@@ -88,11 +88,11 @@ ok('4 series', panel.series.length === 4);
 const sleepSeries = panel.series.find((s) => s.event.id === 1)!;
 ok('sleep fully observed', sleepSeries.observedCount === DAYS, `(${sleepSeries.observedCount})`);
 const exSeries = panel.series.find((s) => s.event.id === 2)!;
-// Gaps are filled from the event's first appearance onward, never before it,
-// so the count is the span since first observation -- not the whole axis.
-ok('boolean gaps filled from first appearance onward',
-   exSeries.observedCount === DAYS - exSeries.firstObservedIndex,
-   `(${exSeries.observedCount} = ${DAYS} - ${exSeries.firstObservedIndex})`);
+// A day you did not answer is unknown, never a "no": only logged rows count.
+const exLogged = values.filter((v) => v.eventId === 2).length;
+ok('unanswered yes/no days are not counted as "no"',
+   exSeries.observedCount === exLogged,
+   `(${exSeries.observedCount} = ${exLogged} logged)`);
 ok('no fabricated values before an event existed',
    sleepSeries.firstObservedIndex === 0);
 

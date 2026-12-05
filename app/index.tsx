@@ -48,9 +48,9 @@ import {
   getPreviousWeek,
   getDayName,
 } from '@/lib/date-utils';
-import { EventTracker } from '@/components/event-tracker';
+import { AnswerRow } from '@/components/answer-row';
 import { addSampleData } from '@/lib/sample-data';
-import { getEventValuesForDateRange } from '@/db/operations/events';
+import { getEventValuesForDate, getObservedValues, setEventValue } from '@/db/operations/events';
 import { exportData, importData, downloadExportFile, readImportFile } from '@/lib/import-export';
 import { getEvents as dbGetEvents, deleteEvent } from '@/db/operations/events';
 import { Calendar } from '@/components/ui/calendar';
@@ -93,6 +93,9 @@ export default function HomeScreen() {
     Record<string, { total: number; completed: number }>
   >({});
   const { events, loadEvents, isLoading } = useEventsStore();
+  // The selected day's answers: eventId -> value. A missing key is "not answered".
+  const [dayValues, setDayValues] = React.useState<Map<number, string>>(new Map());
+  const [dayLoading, setDayLoading] = React.useState(true);
   const { colorScheme, setColorScheme } = useColorScheme();
   const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -118,22 +121,26 @@ export default function HomeScreen() {
         <Tap
           onPress={() => setShowMenu(!showMenu)}
           disabled={isAnyDialogShowing}
+          accessibilityRole="button"
+          accessibilityLabel="Menu"
           style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
           <Icon as={MoreVerticalIcon} size={20} color={c.text} />
         </Tap>
         <Tap
           onPress={() => router.push('/add-event')}
           disabled={isAnyDialogShowing}
+          accessibilityRole="button"
+          accessibilityLabel="Add an event"
           style={{
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             borderRadius: 999,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: c.inverse,
+            backgroundColor: c.accent,
             marginRight: 4,
           }}>
-          <Icon as={PlusIcon} size={18} color={c.inverseText} />
+          <Icon as={PlusIcon} size={18} color={c.accentText} />
         </Tap>
       </View>
     ),
@@ -174,42 +181,73 @@ export default function HomeScreen() {
 
   const weekDays = React.useMemo(() => getWeekDays(currentWeekDate), [currentWeekDate]);
 
-  // Load event completion for each day of the week
+  // How many events are answered on each day of the week. Any saved answer
+  // counts, including a "No" or a 0: answered is answered.
+  const loadWeekCompletion = React.useCallback(async () => {
+    if (loadingSampleData || importingData) return; // writing in progress; reload when done
+    if (events.length === 0) {
+      setWeekEventCompletion({});
+      return;
+    }
+    const ids = new Set(events.map((e) => e.id));
+    const rows = await getObservedValues(formatDate(weekDays[0]), formatDate(weekDays[6]));
+    const completion: Record<string, { total: number; completed: number }> = {};
+    for (const day of weekDays) completion[formatDate(day)] = { total: events.length, completed: 0 };
+    for (const row of rows) {
+      if (!ids.has(row.eventId) || row.value.trim() === '') continue;
+      if (completion[row.date]) completion[row.date].completed++;
+    }
+    setWeekEventCompletion(completion);
+  }, [weekDays, events, loadingSampleData, importingData]);
+
   React.useEffect(() => {
-    const loadWeekCompletion = async () => {
-      if (events.length === 0) {
-        setWeekEventCompletion({});
-        return;
+    void loadWeekCompletion();
+  }, [loadWeekCompletion]);
+
+  // Load the selected day's answers in one query.
+  const selectedDateStr = formatDate(selectedDate);
+  React.useEffect(() => {
+    if (loadingSampleData || importingData) return; // writing in progress; reload when done
+    let cancelled = false;
+    (async () => {
+      setDayLoading(true);
+      try {
+        const rows = await getEventValuesForDate(selectedDateStr);
+        if (cancelled) return;
+        const next = new Map<number, string>();
+        for (const r of rows) if (r.value.trim() !== '') next.set(r.eventId, r.value);
+        setDayValues(next);
+      } catch (err) {
+        logError(err as Error, { action: 'load-day-answers', additionalInfo: { date: selectedDateStr } });
+      } finally {
+        if (!cancelled) setDayLoading(false);
       }
-
-      const completion: Record<string, { total: number; completed: number }> = {};
-
-      for (const day of weekDays) {
-        const dateStr = formatDate(day);
-        let completed = 0;
-
-        for (const event of events) {
-          const values = await getEventValuesForDateRange(event.id, dateStr, dateStr);
-          if (values.length > 0 && values[0].value) {
-            // Count as completed if has any value (for booleans, strings, or numbers)
-            if (event.type === 'boolean') {
-              if (values[0].value === 'true') completed++;
-            } else if (event.type === 'number') {
-              if (values[0].value && parseFloat(values[0].value) > 0) completed++;
-            } else {
-              if (values[0].value.trim() !== '') completed++;
-            }
-          }
-        }
-
-        completion[dateStr] = { total: events.length, completed };
-      }
-
-      setWeekEventCompletion(completion);
+    })();
+    return () => {
+      cancelled = true;
     };
+  }, [selectedDateStr, events, loadingSampleData, importingData]);
 
-    loadWeekCompletion();
-  }, [weekDays, events]);
+  // Save or clear one answer. The screen updates at once; the week strip follows.
+  const handleAnswer = React.useCallback(
+    (eventId: number, next: string | null) => {
+      setDayValues((prev) => {
+        const map = new Map(prev);
+        if (next === null) map.delete(eventId);
+        else map.set(eventId, next);
+        setWeekEventCompletion((wc) => {
+          const cur = wc[selectedDateStr];
+          if (!cur) return wc;
+          return { ...wc, [selectedDateStr]: { ...cur, completed: map.size } };
+        });
+        return map;
+      });
+      setEventValue(eventId, selectedDateStr, next ?? '').catch((err) =>
+        logError(err as Error, { action: 'save-answer' })
+      );
+    },
+    [selectedDateStr]
+  );
 
   const handlePreviousWeek = () => {
     setCurrentWeekDate(getPreviousWeek(currentWeekDate));
@@ -409,117 +447,134 @@ export default function HomeScreen() {
       <Stack.Screen options={screenOptions} />
 
       <View style={{ flex: 1, backgroundColor: c.bg }}>
-        {/* Week bar. Completion is shown as a fill under the date rather than
-            as a separate badge, so the strip stays a date picker first. */}
+        {/* Week strip. Each day shows how much of it is answered as a small
+            ring, so the strip is a date picker and a progress view at once. */}
         <View
           style={{
             paddingHorizontal: space.lg,
-            paddingTop: space.md,
-            paddingBottom: space.lg,
-            borderBottomWidth: 1,
-            borderBottomColor: c.line,
+            paddingTop: space.sm,
+            paddingBottom: space.md,
           }}>
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: space.lg,
+              marginBottom: space.md,
             }}>
             <Tap
               onPress={handlePreviousWeek}
               disabled={isBlockingDialogShowing}
+              accessibilityRole="button"
+              accessibilityLabel="Previous week"
               style={{
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 999,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.line,
               }}>
-              <Icon as={ChevronLeftIcon} size={18} color={c.textMuted} />
+              <Icon as={ChevronLeftIcon} size={18} color={c.text} />
             </Tap>
 
             <Tap
               onPress={() => setShowCalendar(true)}
               disabled={isBlockingDialogShowing}
-              style={{ alignItems: 'center' }}>
-              <T variant="heading">
-                {formatDate(weekDays[0], 'MMM d')} to {formatDate(weekDays[6], 'MMM d')}
-              </T>
-              <T variant="micro" tone="faint" uppercase style={{ marginTop: 2 }}>
-                {formatDate(weekDays[6], 'yyyy')}
+              accessibilityRole="button"
+              accessibilityLabel="Pick a date"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: space.md,
+                height: 36,
+                borderRadius: 999,
+              }}>
+              <Icon as={CalendarIcon} size={15} color={c.textMuted} />
+              <T variant="bodyStrong">
+                {formatDate(weekDays[0], 'MMM d')} – {formatDate(weekDays[6], 'MMM d, yyyy')}
               </T>
             </Tap>
 
             <Tap
               onPress={handleNextWeek}
               disabled={isBlockingDialogShowing}
+              accessibilityRole="button"
+              accessibilityLabel="Next week"
               style={{
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 999,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.line,
               }}>
-              <Icon as={ChevronRightIcon} size={18} color={c.textMuted} />
+              <Icon as={ChevronRightIcon} size={18} color={c.text} />
             </Tap>
           </View>
 
-          <View style={{ flexDirection: 'row', gap: 5 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
             {weekDays.map((day) => {
               const dateStr = formatDate(day);
-              const selected = dateStr === formatDate(selectedDate);
+              const selected = dateStr === selectedDateStr;
               const today = isToday(day);
-              const isFuture = day > new Date();
+              const isFuture = day > new Date() && !today;
               const completion = weekEventCompletion[dateStr];
-              const ratio =
-                completion && completion.total > 0 ? completion.completed / completion.total : 0;
+              const done = completion?.completed ?? 0;
+              const total = completion?.total ?? 0;
+              const full = total > 0 && done >= total;
 
               return (
                 <Tap
                   key={dateStr}
                   onPress={() => !isFuture && handleDaySelect(day)}
                   disabled={isFuture || isBlockingDialogShowing}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${formatDate(day, 'EEEE, MMMM d')}${total ? `, ${done} of ${total} answered` : ''}`}
                   style={{
                     flex: 1,
                     alignItems: 'center',
                     paddingTop: space.sm,
-                    paddingBottom: 7,
+                    paddingBottom: space.sm,
                     borderRadius: radius.control,
-                    backgroundColor: selected ? c.inverse : today ? c.surfaceAlt : 'transparent',
-                    opacity: isFuture ? 0.3 : 1,
-                    overflow: 'hidden',
+                    backgroundColor: selected ? c.accent : c.surface,
+                    borderWidth: 1,
+                    borderColor: selected ? c.accent : today ? c.accent : c.line,
+                    opacity: isFuture ? 0.35 : 1,
                   }}>
-                  <T variant="micro" tone={selected ? 'inverse' : 'faint'} uppercase>
+                  <T
+                    variant="micro"
+                    uppercase
+                    style={{ color: selected ? c.accentText : today ? c.accent : c.textFaint }}>
                     {getDayName(day)}
                   </T>
                   <T
                     variant="bodyStrong"
-                    mono
-                    tone={selected ? 'inverse' : 'default'}
-                    style={{ marginTop: 2, fontSize: 16 }}>
+                    style={{ marginTop: 2, fontSize: 17, color: selected ? c.accentText : c.text }}>
                     {formatDate(day, 'd')}
                   </T>
-                  {/* Progress rail: how much of that day is logged. */}
+                  {/* Answered share: an empty ring, a part-filled bar, or a full dot. */}
                   <View
                     style={{
-                      height: 3,
-                      width: 20,
-                      borderRadius: 2,
                       marginTop: 6,
-                      backgroundColor: selected ? tint(c.inverseText, 0.25, isDark) : c.line,
+                      width: 18,
+                      height: 4,
+                      borderRadius: 2,
+                      backgroundColor: selected ? tint(c.accentText, 0.3, isDark) : c.line,
                       overflow: 'hidden',
                     }}>
                     <View
                       style={{
-                        height: 3,
-                        width: `${Math.round(ratio * 100)}%`,
+                        height: 4,
+                        width: `${total ? Math.round((done / total) * 100) : 0}%`,
                         borderRadius: 2,
-                        backgroundColor: selected
-                          ? c.inverseText
-                          : ratio >= 1
-                            ? c.accent
-                            : c.lineStrong,
+                        backgroundColor: selected ? c.accentText : full ? c.positive : c.accent,
                       }}
                     />
                   </View>
@@ -529,37 +584,68 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Events for the selected day */}
+        {/* The selected day's events */}
         <KeyboardAwareScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + 40 }}
+          contentContainerStyle={{
+            paddingHorizontal: space.lg,
+            paddingTop: space.sm,
+            paddingBottom: insets.bottom + 40,
+          }}
           showsVerticalScrollIndicator={false}
           bottomOffset={20}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              marginBottom: space.lg,
-            }}>
-            <T variant="title">
-              {isToday(selectedDate) ? 'Today' : formatDate(selectedDate, 'EEEE')}
-            </T>
+          <View style={{ marginBottom: space.lg }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+              }}>
+              <View style={{ flex: 1 }}>
+                <T variant="title">
+                  {isToday(selectedDate) ? 'Today' : formatDate(selectedDate, 'EEEE')}
+                </T>
+                <T variant="caption" tone="muted">
+                  {formatDate(selectedDate, 'EEEE, MMMM d, yyyy')}
+                </T>
+              </View>
+              {events.length > 0 ? (
+                <T variant="caption" tone="muted">
+                  <T variant="bodyStrong" style={{ fontSize: 13 }}>
+                    {dayValues.size}
+                  </T>{' '}
+                  of {events.length} answered
+                </T>
+              ) : null}
+            </View>
             {events.length > 0 ? (
-              <T variant="caption" tone="faint" mono>
-                {weekEventCompletion[formatDate(selectedDate)]?.completed ?? 0}/{events.length}{' '}
-                logged
-              </T>
+              <View
+                style={{
+                  marginTop: space.md,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: c.line,
+                  overflow: 'hidden',
+                }}>
+                <View
+                  style={{
+                    height: 6,
+                    borderRadius: 3,
+                    width: `${Math.round((dayValues.size / events.length) * 100)}%`,
+                    backgroundColor: dayValues.size >= events.length ? c.positive : c.accent,
+                  }}
+                />
+              </View>
             ) : null}
           </View>
 
-          {isLoading || isResetting ? (
+          {isLoading || isResetting || (dayLoading && events.length > 0) ? (
             <View style={{ gap: space.md }}>
               {[0, 1, 2, 3].map((i) => (
                 <View
                   key={i}
                   style={{
-                    height: 68,
+                    height: 70,
                     borderRadius: radius.surface,
                     backgroundColor: c.surface,
                     borderWidth: 1,
@@ -569,15 +655,77 @@ export default function HomeScreen() {
               ))}
             </View>
           ) : events.length === 0 ? (
-            <Empty
-              title="Nothing tracked yet"
-              body="Add the first thing you want to keep an eye on. Sleep, mood, workouts, anything you can answer once a day."
-            />
+            <View
+              style={{
+                alignItems: 'center',
+                paddingVertical: space.xxl,
+                paddingHorizontal: space.lg,
+                borderRadius: radius.surface,
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.line,
+              }}>
+              <View
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 18,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: c.accentSoft,
+                  marginBottom: space.lg,
+                }}>
+                <Icon as={PlusIcon} size={26} color={c.accent} />
+              </View>
+              <T variant="heading" style={{ textAlign: 'center' }}>
+                Nothing tracked yet
+              </T>
+              <T
+                variant="body"
+                tone="muted"
+                style={{ textAlign: 'center', marginTop: space.sm, maxWidth: 320 }}>
+                Add the first thing you want to keep an eye on: sleep, mood, workouts, anything you can answer once a day.
+              </T>
+              <Tap
+                onPress={() => router.push('/add-event')}
+                accessibilityRole="button"
+                style={{
+                  marginTop: space.xl,
+                  height: 46,
+                  paddingHorizontal: space.xl,
+                  borderRadius: radius.control,
+                  backgroundColor: c.accent,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.sm,
+                }}>
+                <Icon as={PlusIcon} size={18} color={c.accentText} />
+                <T variant="bodyStrong" style={{ color: c.accentText }}>
+                  Add your first event
+                </T>
+              </Tap>
+              <Tap
+                onPress={() => setShowSampleDataDialog(true)}
+                accessibilityRole="button"
+                style={{ marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.md }}>
+                <T variant="bodyStrong" tone="accent">
+                  Or try it with sample data
+                </T>
+              </Tap>
+            </View>
           ) : (
-            <View style={{ gap: space.md }}>
+            <View style={{ gap: space.sm + 2 }}>
               {events.map((event) => (
-                <EventTracker key={event.id} event={event} date={selectedDate} />
+                <AnswerRow
+                  key={event.id}
+                  event={event}
+                  value={dayValues.get(event.id)}
+                  onAnswer={(next) => handleAnswer(event.id, next)}
+                />
               ))}
+              <T variant="caption" tone="faint" style={{ textAlign: 'center', marginTop: space.md }}>
+                Only what you answer is saved. Tap a chosen answer again to clear it.
+              </T>
             </View>
           )}
         </KeyboardAwareScrollView>

@@ -127,12 +127,20 @@ export async function reorderEvents(eventIds: number[]): Promise<void> {
 
 // ==================== EVENT VALUE OPERATIONS ====================
 
+/**
+ * Save an answer. Only real answers are stored: a blank value means "not
+ * answered" and removes that day's row, so nothing is ever saved by default.
+ */
 export async function setEventValue(
   eventId: number,
   date: string,
   value: string
-): Promise<EventValue> {
+): Promise<EventValue | null> {
   const db = await getDatabase();
+  if (value.trim() === '') {
+    await db.runAsync('DELETE FROM event_values WHERE event_id = ? AND date = ?', [eventId, date]);
+    return null;
+  }
 
   const now = new Date().toISOString();
   // Use INSERT OR REPLACE to handle both insert and update
@@ -178,57 +186,6 @@ export async function getEventValuesForDateRange(
   return values;
 }
 
-export async function getEventValuesForDateRangeComplete(
-  eventId: number,
-  startDate: string,
-  endDate: string,
-  eventType: 'boolean' | 'number' | 'string'
-): Promise<EventValue[]> {
-  const values = await getEventValuesForDateRange(eventId, startDate, endDate);
-
-  const valuesByDate = new Map(values.map((v) => [v.date, v]));
-  const completeValues: EventValue[] = [];
-
-  // Generate all dates in range
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  let currentDate = new Date(start);
-
-  // Determine default value based on event type
-  let defaultValue: string;
-  if (eventType === 'boolean') {
-    defaultValue = 'false';
-  } else if (eventType === 'number') {
-    defaultValue = '0';
-  } else {
-    defaultValue = ''; // string type
-  }
-
-  while (currentDate <= end) {
-    const dateStr = currentDate.toISOString().split('T')[0];
-    const existingValue = valuesByDate.get(dateStr);
-
-    if (existingValue) {
-      completeValues.push(existingValue);
-    } else {
-      // Create a placeholder entry for missing date with default value
-      completeValues.push({
-        id: -1, // Placeholder ID
-        eventId,
-        date: dateStr,
-        value: defaultValue,
-        timestamp: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-    }
-
-    currentDate.setDate(currentDate.getDate() + 1);
-  }
-
-  return completeValues;
-}
-
 export async function getEventValuesForDate(date: string): Promise<EventValue[]> {
   const db = await getDatabase();
 
@@ -263,12 +220,8 @@ export async function deleteEventValue(eventId: number, date: string): Promise<v
 /**
  * Raw values for every event, with no synthesised rows.
  *
- * `getEventValuesForDateRangeComplete` back-fills absent dates with type
- * defaults, which is fine for drawing a chart but destroys statistics: it
- * makes "I didn't record this" indistinguishable from "this didn't happen"
- * and invents thousands of zeros for a user with a few weeks of data.
- * The prediction engine uses this instead and decides for itself what a gap
- * means (see lib/prediction/dataset.ts).
+ * A day with no row was not answered. Nothing fills it in: "I didn't record
+ * this" is never treated as "this didn't happen".
  */
 export async function getObservedValues(startDate: string, endDate: string): Promise<EventValue[]> {
   const db = await getDatabase();
@@ -300,6 +253,7 @@ export async function getObservedDateBounds(): Promise<{ first: string; last: st
 export async function setEventValuesBulk(
   rows: Array<{ eventId: number; date: string; value: string }>
 ): Promise<void> {
+  rows = rows.filter((r) => r.value.trim() !== ''); // blank = not answered, never stored
   if (rows.length === 0) return;
   const db = await getDatabase();
   const now = new Date().toISOString();

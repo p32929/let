@@ -8,7 +8,7 @@ import { isDefaultValue } from '@/lib/data-optimization';
 // 3. a repeating cycle (every N days, from the gaps between occurrences)
 // ponytail: simple averaging of signals, not a trained model. Good enough to explain in one sentence.
 
-export const MIN_DAYS = 14; // two of each weekday before we guess anything
+export const MIN_DAYS = 14; // answered days needed before we guess anything
 const LOOKBACK = 120; // days of history used
 const WEEKS = 10; // how many past weekdays to compare
 const HALF_LIFE = 14; // a day 14 days ago counts half as much as today
@@ -29,39 +29,41 @@ export interface DayPrediction {
 
 export interface EventForecast {
   event: Event;
-  trackedDays: number;
-  daysNeeded: number; // 0 when there is enough history
+  trackedDays: number; // days you answered this event
+  daysNeeded: number; // answered days still needed; 0 when there is enough history
   days: DayPrediction[];
-  past: { date: string; value: number }[]; // last 14 days: 1/0 for yes-no, the number for numbers
+  past: { date: string; value: number | null }[]; // last 14 days: 1/0 for yes-no, the number for numbers, null = not answered
 }
 
 const fmt = (d: Date) => format(d, 'yyyy-MM-dd');
 const pct = (k: number, n: number) => `${k} of the last ${n}`;
+const answered = (raw: string) => raw.trim() !== '';
 const round = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function forecast(inputs: ForecastInput[], today: string, horizon = 14): EventForecast[] {
   const todayDate = parseISO(today);
 
   return inputs.map(({ event, values }) => {
-    const byDate = new Map(values.map(v => [v.date, v.value]));
-    // Tracking of this event started when it was created, or on its first logged value if earlier.
-    // Rows come straight from SQLite, so the field may be the raw created_at text.
-    const created = (event as any).created_at ?? event.createdAt;
-    let firstDay = created instanceof Date ? fmt(created) : /^\d{4}-\d{2}-\d{2}/.test(String(created)) ? String(created).slice(0, 10) : today;
-    for (const v of values) if (v.date < firstDay && !isDefaultValue(v.value, event.type)) firstDay = v.date;
-    const tracked = Math.max(0, differenceInCalendarDays(todayDate, parseISO(firstDay)) + 1);
-    const span = Math.min(tracked, LOOKBACK);
-    // History, oldest first. Missing days count as "did not happen", like the rest of the app.
-    const history = Array.from({ length: span }, (_, i) => {
-      const date = fmt(subDays(todayDate, span - 1 - i));
-      const raw = byDate.get(date) ?? '';
-      return { date, raw, hit: raw !== '' && !isDefaultValue(raw, event.type), ago: span - 1 - i };
-    });
+    // Only answered days count. A day you did not answer is unknown, never a "no".
+    const byDate = new Map(values.filter(v => answered(v.value)).map(v => [v.date, v.value]));
+    const history = Array.from({ length: LOOKBACK }, (_, i) => {
+      const date = fmt(subDays(todayDate, LOOKBACK - 1 - i));
+      const raw = byDate.get(date);
+      return raw === undefined
+        ? null
+        : { date, raw, hit: !isDefaultValue(raw, event.type), ago: LOOKBACK - 1 - i };
+    }).filter((h): h is { date: string; raw: string; hit: boolean; ago: number } => h !== null);
+    const tracked = history.length;
 
-    const past = history.slice(-14).map(h => ({
-      date: h.date,
-      value: event.type === 'number' ? parseFloat(h.raw) || 0 : h.hit ? 1 : 0,
-    }));
+    const past = Array.from({ length: 14 }, (_, i) => {
+      const date = fmt(subDays(todayDate, 13 - i));
+      const raw = byDate.get(date);
+      if (raw === undefined) return { date, value: null };
+      return {
+        date,
+        value: event.type === 'number' ? parseFloat(raw) || 0 : isDefaultValue(raw, event.type) ? 0 : 1,
+      };
+    });
 
     if (tracked < MIN_DAYS) {
       return { event, trackedDays: tracked, daysNeeded: MIN_DAYS - tracked, days: [], past };
@@ -76,11 +78,20 @@ export function forecast(inputs: ForecastInput[], today: string, horizon = 14): 
       if (h.hit) wHit += w;
     }
     const recentRate = wSum ? wHit / wSum : 0;
-    const last14 = history.slice(-14).filter(h => h.hit).length;
+    const recent = history.slice(-14);
+    const last14 = recent.filter(h => h.hit).length;
 
     // Repeating cycle: the most common gap between occurrences.
-    const hitIdx = history.filter(h => h.hit).map(h => span - 1 - h.ago);
-    const gaps = hitIdx.slice(1).map((d, i) => d - hitIdx[i]);
+    const hitIdx = history.filter(h => h.hit).map(h => LOOKBACK - 1 - h.ago);
+    // A gap only counts when every day in between was answered "no": if you
+    // simply did not answer, the rhythm is unknown, not every-N-days.
+    const answeredIdx = new Set(history.map(h => LOOKBACK - 1 - h.ago));
+    const gaps: number[] = [];
+    for (let k = 1; k < hitIdx.length; k++) {
+      let known = true;
+      for (let d = hitIdx[k - 1] + 1; d < hitIdx[k]; d++) if (!answeredIdx.has(d)) { known = false; break; }
+      if (known) gaps.push(hitIdx[k] - hitIdx[k - 1]);
+    }
     const gapCount = new Map<number, number>();
     for (const g of gaps) gapCount.set(g, (gapCount.get(g) ?? 0) + 1);
     let cycle = 0;
@@ -90,7 +101,7 @@ export function forecast(inputs: ForecastInput[], today: string, horizon = 14): 
     const cycleShare = recentGaps.length ? recentGaps.filter(g => g === cycle).length / recentGaps.length : 0;
     // Weekly cycles are left to the weekday signal, which explains them better.
     const hasCycle = cycle >= 2 && cycle !== 7 && gaps.length >= 3 && cycleShare >= 0.6;
-    const lastHit = hitIdx.length ? fmt(subDays(todayDate, span - 1 - hitIdx[hitIdx.length - 1])) : '';
+    const lastHit = hitIdx.length ? fmt(subDays(todayDate, LOOKBACK - 1 - hitIdx[hitIdx.length - 1])) : '';
 
     const days: DayPrediction[] = [];
     for (let i = 1; i <= horizon; i++) {
@@ -121,7 +132,7 @@ export function forecast(inputs: ForecastInput[], today: string, horizon = 14): 
             ? `Happened on only ${pct(sameHits.length, same.length)} ${WEEKDAYS[wd]}, less than on other days.`
             : `Did not happen on any of the last ${same.length} ${WEEKDAYS[wd]}.`;
       } else {
-        reason = `Happened on ${pct(last14, 14)} days.`;
+        reason = `Happened on ${last14} of your last ${recent.length} answered days.`;
         if (same.length >= 3) reason += ` On ${WEEKDAYS[wd]}: ${sameHits.length} of ${same.length}.`;
       }
 
