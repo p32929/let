@@ -21,7 +21,14 @@ export {
 
 export default function RootLayout() {
   const systemColorScheme = useSystemColorScheme();
-  const { colorScheme } = useColorScheme();
+  const { colorScheme, setColorScheme } = useColorScheme();
+
+  // Restore the theme the user chose last time.
+  React.useEffect(() => {
+    storage.getItem('color-scheme').then((saved) => {
+      if (saved === 'dark' || saved === 'light') setColorScheme(saved);
+    });
+  }, []);
 
   const activeColorScheme = colorScheme ?? systemColorScheme ?? 'light';
   const isDark = activeColorScheme === 'dark';

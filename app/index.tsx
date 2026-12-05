@@ -55,6 +55,7 @@ import { exportData, importData, downloadExportFile, readImportFile } from '@/li
 import { getEvents as dbGetEvents, deleteEvent } from '@/db/operations/events';
 import { Calendar } from '@/components/ui/calendar';
 import { logError } from '@/lib/error-tracker';
+import { storage } from '@/lib/storage';
 import { isOnboardingCompleted } from './onboarding';
 import {
   AlertDialog,
@@ -454,6 +455,9 @@ export default function HomeScreen() {
             paddingHorizontal: space.lg,
             paddingTop: space.sm,
             paddingBottom: space.md,
+            maxWidth: 760,
+            width: '100%',
+            alignSelf: 'center',
           }}>
           <View
             style={{
@@ -591,6 +595,9 @@ export default function HomeScreen() {
             paddingHorizontal: space.lg,
             paddingTop: space.sm,
             paddingBottom: insets.bottom + 40,
+            maxWidth: 760,
+            width: '100%',
+            alignSelf: 'center',
           }}
           showsVerticalScrollIndicator={false}
           bottomOffset={20}>
@@ -836,7 +843,9 @@ export default function HomeScreen() {
               <Tap
                 onPress={() => {
                   setShowMenu(false);
-                  setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
+                  const next = colorScheme === 'dark' ? 'light' : 'dark';
+                  setColorScheme(next);
+                  void storage.setItem('color-scheme', next); // remembered across restarts
                 }}
                 style={{
                   flexDirection: 'row',
@@ -916,11 +925,11 @@ export default function HomeScreen() {
         {showNoEventsDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowNoEventsDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 No Events Found
               </Text>
-              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
                 You need to add at least one event before accessing this feature. Tap the + button
                 to create your first event.
               </Text>
@@ -951,11 +960,11 @@ export default function HomeScreen() {
               className="absolute inset-0"
               onPress={() => setShowSampleDataDialog(false)}
             />
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 Try it with sample data?
               </Text>
-              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
                 Adds three months of a simulated life across 9 everyday events: sleep, mood,
                 exercise, coffee, drinks, eating out, screen time and where you worked. It has
                 office days, weekends, a payday and an off week, so the findings have something real
@@ -980,11 +989,11 @@ export default function HomeScreen() {
         {showResetDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowResetDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 Reset All Data?
               </Text>
-              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
                 This will permanently delete all events and tracking data. This action cannot be
                 undone.
               </Text>
@@ -1006,31 +1015,31 @@ export default function HomeScreen() {
         {/* Loading Progress Overlay */}
         {loadingSampleData && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/70 p-4">
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-4 text-center text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-4 text-center text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 Loading Sample Data
               </Text>
 
               {/* Progress Bar */}
               <View className="mb-4">
-                <View className="h-3 overflow-hidden rounded-full bg-[#f5f5f5] dark:bg-[#262626]">
+                <View className="h-3 overflow-hidden rounded-full bg-[#EEF0F5] dark:bg-[#1C2130]">
                   <View
-                    className="h-full bg-[#171717] transition-all duration-300 dark:bg-[#fafafa]"
+                    className="h-full bg-[#4F46E5] transition-all duration-300 dark:bg-[#8B8CF8]"
                     style={{ width: `${loadingProgress}%` }}
                   />
                 </View>
               </View>
 
               {/* Progress Text */}
-              <Text className="mb-2 text-center text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-2 text-center text-[#566074] dark:text-[#A2AABB]">
                 {loadingProgress}% Complete
               </Text>
-              <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="text-center text-sm text-[#566074] dark:text-[#A2AABB]">
                 {loadingMessage}
               </Text>
 
               {/* Additional Info */}
-              <Text className="mt-4 text-center text-xs text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mt-4 text-center text-xs text-[#566074] dark:text-[#A2AABB]">
                 Generating three months of history
               </Text>
             </View>
@@ -1066,11 +1075,11 @@ export default function HomeScreen() {
                 }
               }}
             />
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 Import Data
               </Text>
-              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
                 Upload a backup file to restore your events, tracking data, and settings.
               </Text>
 
@@ -1078,26 +1087,26 @@ export default function HomeScreen() {
                 <>
                   {/* Clear Existing Data Checkbox */}
                   <Pressable
-                    className="mb-4 flex-row items-center rounded-lg bg-[#f5f5f5]/30 p-3 dark:bg-[#262626]/30"
+                    className="mb-4 flex-row items-center rounded-lg bg-[#EEF0F5]/30 p-3 dark:bg-[#1C2130]/30"
                     onPress={() => setClearExisting(!clearExisting)}>
                     <View
                       className={`mr-3 h-5 w-5 items-center justify-center rounded border-2 ${
                         clearExisting
-                          ? 'border-[#171717] bg-[#171717] dark:border-[#fafafa] dark:bg-[#fafafa]'
-                          : 'border-[#737373] dark:border-[#a3a3a3]'
+                          ? 'border-[#4F46E5] bg-[#4F46E5] dark:border-[#8B8CF8] dark:bg-[#8B8CF8]'
+                          : 'border-[#8A92A3] dark:border-[#6C7488]'
                       }`}>
                       {clearExisting && (
                         <Icon
                           as={CheckCircleIcon}
-                          className="size-3 text-[#fafafa] dark:text-[#171717]"
+                          className="size-3 text-[#FFFFFF] dark:text-[#0B0E14]"
                         />
                       )}
                     </View>
                     <View className="flex-1">
-                      <Text className="font-medium text-[#0a0a0a] dark:text-[#fafafa]">
+                      <Text className="font-medium text-[#121826] dark:text-[#ECEFF6]">
                         Clear existing data
                       </Text>
-                      <Text className="text-xs text-[#737373] dark:text-[#a3a3a3]">
+                      <Text className="text-xs text-[#566074] dark:text-[#A2AABB]">
                         Delete all current events before importing
                       </Text>
                     </View>
@@ -1144,19 +1153,19 @@ export default function HomeScreen() {
                 <>
                   {/* Progress Bar */}
                   <View className="mb-4">
-                    <View className="h-3 overflow-hidden rounded-full bg-[#f5f5f5] dark:bg-[#262626]">
+                    <View className="h-3 overflow-hidden rounded-full bg-[#EEF0F5] dark:bg-[#1C2130]">
                       <View
-                        className="h-full bg-[#171717] transition-all duration-300 dark:bg-[#fafafa]"
+                        className="h-full bg-[#4F46E5] transition-all duration-300 dark:bg-[#8B8CF8]"
                         style={{ width: `${importProgress}%` }}
                       />
                     </View>
                   </View>
 
                   {/* Progress Text */}
-                  <Text className="mb-2 text-center text-[#737373] dark:text-[#a3a3a3]">
+                  <Text className="mb-2 text-center text-[#566074] dark:text-[#A2AABB]">
                     {importProgress}% Complete
                   </Text>
-                  <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+                  <Text className="text-center text-sm text-[#566074] dark:text-[#A2AABB]">
                     {importMessage}
                   </Text>
                 </>
@@ -1252,36 +1261,36 @@ export default function HomeScreen() {
         {showAboutDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowAboutDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
-              <Text className="mb-1 text-center text-2xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
+              <Text className="mb-1 text-center text-2xl font-bold text-[#121826] dark:text-[#ECEFF6]">
                 LET
               </Text>
-              <Text className="mb-4 text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-4 text-center text-sm text-[#566074] dark:text-[#A2AABB]">
                 Life Events Tracker
               </Text>
-              <Text className="mb-1 text-center text-[#737373] dark:text-[#a3a3a3]">
+              <Text className="mb-1 text-center text-[#566074] dark:text-[#A2AABB]">
                 v{Constants.expoConfig?.version || '1.0.0'} (Build{' '}
                 {Constants.expoConfig?.android?.versionCode || 1})
               </Text>
-              <View className="my-4 border-t border-[#e5e5e5] dark:border-[#262626]" />
-              <Text className="mb-3 text-center font-semibold text-[#0a0a0a] dark:text-[#fafafa]">
+              <View className="my-4 border-t border-[#E2E5EC] dark:border-[#252B3A]" />
+              <Text className="mb-3 text-center font-semibold text-[#121826] dark:text-[#ECEFF6]">
                 Created by p32929
               </Text>
               <View className="mb-4 gap-2">
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#737373] dark:text-[#a3a3a3]">GitHub: </Text>
+                  <Text className="text-[#566074] dark:text-[#A2AABB]">GitHub: </Text>
                   <Pressable onPress={() => Linking.openURL('https://github.com/p32929')}>
                     <Text className="text-blue-500 underline">https://github.com/p32929</Text>
                   </Pressable>
                 </View>
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#737373] dark:text-[#a3a3a3]">Portfolio: </Text>
+                  <Text className="text-[#566074] dark:text-[#A2AABB]">Portfolio: </Text>
                   <Pressable onPress={() => Linking.openURL('https://p32929.github.io')}>
                     <Text className="text-blue-500 underline">https://p32929.github.io</Text>
                   </Pressable>
                 </View>
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#737373] dark:text-[#a3a3a3]">Repository: </Text>
+                  <Text className="text-[#566074] dark:text-[#A2AABB]">Repository: </Text>
                   <Pressable onPress={() => Linking.openURL('https://github.com/p32929/let')}>
                     <Text className="text-blue-500 underline">https://github.com/p32929/let</Text>
                   </Pressable>
