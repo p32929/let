@@ -34,7 +34,6 @@ export function FindingCard({ finding }: { finding: Finding }) {
       : finding.tier === 'emerging'
         ? c.caution
         : c.textFaint;
-  const positive = finding.effect >= 0;
 
   return (
     <Surface padded={false} style={{ marginBottom: space.md }}>
@@ -76,13 +75,14 @@ export function FindingCard({ finding }: { finding: Finding }) {
           <T
             variant="title"
             mono
-            tone={positive ? 'positive' : 'negative'}
-            style={{ fontSize: 22 }}>
+            // Neutral on purpose: more or less is not good or bad by itself
+            // (fewer coffees is not "bad"), so the number is not judged.
+            style={{ fontSize: 22, color: c.accent }}>
             {finding.effectDisplay}
           </T>
           {finding.ciDisplay ? (
             <T variant="caption" tone="faint" mono>
-              95% CI {finding.ciDisplay}
+              likely between {finding.ciDisplay}
             </T>
           ) : null}
         </View>
@@ -117,8 +117,8 @@ export function FindingCard({ finding }: { finding: Finding }) {
                   {row.value}
                 </T>
                 {row.n !== undefined ? (
-                  <T variant="micro" tone="faint" mono style={{ minWidth: 36, textAlign: 'right' }}>
-                    n={row.n}
+                  <T variant="micro" tone="faint" mono style={{ minWidth: 52, textAlign: 'right' }}>
+                    {row.n} {row.n === 1 ? 'day' : 'days'}
                   </T>
                 ) : null}
               </View>

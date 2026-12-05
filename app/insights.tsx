@@ -80,9 +80,25 @@ export default function InsightsScreen() {
     [events]
   );
 
+  // Opened directly (a link or a refreshed tab): load the events first instead
+  // of navigating away before the app is ready.
+  const { loadEvents } = useEventsStore();
+  const triedLoad = React.useRef(false);
   React.useEffect(() => {
-    if (!loading && events.length === 0) router.replace('/');
-  }, [events.length, loading]);
+    if (events.length === 0 && !triedLoad.current) {
+      triedLoad.current = true;
+      void loadEvents();
+    }
+  }, [events.length]);
+
+  // Nine lines at once is a tangle: start with the first three, the rest are
+  // one tap away on the chips under the chart.
+  const seededHidden = React.useRef(false);
+  React.useEffect(() => {
+    if (seededHidden.current || events.length === 0) return;
+    seededHidden.current = true;
+    if (events.length > 3) setHidden(new Set(events.slice(3).map((e) => e.id)));
+  }, [events]);
 
   React.useEffect(() => {
     let cancelled = false;

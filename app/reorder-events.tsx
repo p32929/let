@@ -1,117 +1,169 @@
-import { Button } from '@/components/ui/button';
-import { Text } from '@/components/ui/text';
-import { Stack, router } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as React from 'react';
-import { View, Pressable } from 'react-native';
+import { View } from 'react-native';
+import { GripVerticalIcon, ArrowUpIcon, ArrowDownIcon, ToggleLeftIcon, HashIcon, TypeIcon } from 'lucide-react-native';
+import DraggableFlatList, { ScaleDecorator, RenderItemParams } from 'react-native-draggable-flatlist';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/ui/icon';
-import { GripVerticalIcon } from 'lucide-react-native';
+import { T, Tap, useTheme, radius, space } from '@/lib/design/primitives';
+import { tint } from '@/lib/design/tokens';
 import { reorderEvents } from '@/db/operations/events';
 import { useEventsStore } from '@/lib/stores/events-store';
+import { goBack } from '@/lib/navigation';
+import { logError } from '@/lib/error-tracker';
 import type { Event } from '@/types/events';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import DraggableFlatList, {
-  ScaleDecorator,
-  RenderItemParams,
-} from 'react-native-draggable-flatlist';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-const SCREEN_OPTIONS = {
-  title: 'Reorder Events',
-  presentation: 'modal' as const,
-};
+const TYPE_ICON = { boolean: ToggleLeftIcon, number: HashIcon, string: TypeIcon } as const;
 
 export default function ReorderEventsScreen() {
-  const { events: storeEvents, refreshEvents } = useEventsStore();
+  const { events: storeEvents, loadEvents, refreshEvents } = useEventsStore();
   const [events, setEvents] = React.useState<Event[]>([]);
-  const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
   const insets = useSafeAreaInsets();
+  const { c, isDark } = useTheme();
 
-  // Redirect if no events
+  // Opened directly: load the events instead of navigating away before the app is ready.
   React.useEffect(() => {
-    if (storeEvents.length === 0) {
-      router.replace('/');
-    }
-  }, [storeEvents.length]);
+    if (storeEvents.length === 0) void loadEvents();
+  }, []);
 
   React.useEffect(() => {
     setEvents([...storeEvents].sort((a, b) => a.order - b.order));
   }, [storeEvents]);
 
-  const renderItem = ({ item: event, drag, isActive }: RenderItemParams<Event>) => (
-    <ScaleDecorator>
-      <View
-        className={`bg-card border border-border rounded-lg p-4 flex-row items-center gap-3 mb-2 ${
-          isActive ? 'opacity-70' : ''
-        }`}
-        style={{ borderLeftWidth: 4, borderLeftColor: event.color }}
-      >
-        <Pressable onLongPress={drag} disabled={isActive}>
-          <Icon as={GripVerticalIcon} className="size-5 text-muted-foreground" />
-        </Pressable>
-        <View className="flex-1">
-          <Text className="font-semibold">{event.name}</Text>
-          <Text className="text-sm text-muted-foreground">
-            {event.type === 'boolean'
-              ? 'Yes/No'
-              : event.type === 'number'
-                ? `Number${event.unit ? ` (${event.unit})` : ''}`
-                : 'Text'}
-          </Text>
-        </View>
-      </View>
-    </ScaleDecorator>
+  const move = (index: number, by: number) => {
+    const to = index + by;
+    if (to < 0 || to >= events.length) return;
+    const next = [...events];
+    [next[index], next[to]] = [next[to], next[index]];
+    setEvents(next);
+  };
+
+  const arrow = (icon: any, label: string, onPress: () => void, disabled: boolean) => (
+    <Tap
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: radius.control,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: c.surfaceAlt,
+      }}>
+      <Icon as={icon} size={16} color={c.text} />
+    </Tap>
   );
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
+  const renderItem = ({ item: event, drag, isActive, getIndex }: RenderItemParams<Event>) => {
+    const index = getIndex() ?? 0;
+    return (
+      <ScaleDecorator>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.md,
+            padding: space.md,
+            marginBottom: space.sm,
+            borderRadius: radius.surface,
+            backgroundColor: c.surface,
+            borderWidth: 1,
+            borderColor: isActive ? c.accent : c.line,
+          }}>
+          <Tap onLongPress={drag} delayLongPress={150} accessibilityLabel={`Drag ${event.name}`} hitSlop={8}>
+            <Icon as={GripVerticalIcon} size={20} color={c.textFaint} />
+          </Tap>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: radius.control,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: tint(event.color, isDark ? 0.28 : 0.16, isDark),
+            }}>
+            <Icon as={TYPE_ICON[event.type]} size={16} color={event.color} />
+          </View>
+          <T variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+            {event.name}
+          </T>
+          {arrow(ArrowUpIcon, `Move ${event.name} up`, () => move(index, -1), index === 0)}
+          {arrow(ArrowDownIcon, `Move ${event.name} down`, () => move(index, 1), index === events.length - 1)}
+        </View>
+      </ScaleDecorator>
+    );
+  };
+
+  const save = async () => {
+    setSaving(true);
     try {
-      const eventIds = events.map((e) => e.id);
-      await reorderEvents(eventIds);
+      await reorderEvents(events.map((e) => e.id));
       await refreshEvents();
-      router.back();
-    } catch (error) {
-      console.error('Failed to reorder events:', error);
-    } finally {
-      setIsSubmitting(false);
+      goBack();
+    } catch (err) {
+      logError(err as Error, { action: 'reorder-events' });
+      setSaving(false);
     }
   };
 
   return (
     <>
-      <Stack.Screen options={SCREEN_OPTIONS} />
-      <GestureHandlerRootView className="flex-1 bg-background">
-        <View className="flex-1">
-          <View className="p-4 pb-2">
-            <Text className="text-muted-foreground">
-              Press and hold the grip icon to drag and reorder your events
-            </Text>
-          </View>
-
-          <DraggableFlatList
-            data={events}
-            renderItem={renderItem}
-            keyExtractor={(item) => item.id.toString()}
-            onDragEnd={({ data }) => setEvents(data)}
-            containerStyle={{ flex: 1 }}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 100 }}
-          />
-
-          {/* Footer Buttons */}
-          <View className="border-t border-border p-4 gap-3">
-            <View className="flex-row gap-3">
-              <Button
-                variant="outline"
-                onPress={() => router.back()}
-                disabled={isSubmitting}
-                className="flex-1"
-              >
-                <Text>Cancel</Text>
-              </Button>
-              <Button onPress={handleSubmit} disabled={isSubmitting} className="flex-1">
-                <Text>{isSubmitting ? 'Saving...' : 'Save Order'}</Text>
-              </Button>
-            </View>
-          </View>
+      <Stack.Screen options={{ title: 'Reorder events', presentation: 'modal' }} />
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}>
+        <T variant="caption" tone="muted" style={{ paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm }}>
+          Use the arrows, or press and hold the handle to drag. This is the order on your day list.
+        </T>
+        <DraggableFlatList
+          data={events}
+          renderItem={renderItem}
+          keyExtractor={(item) => item.id.toString()}
+          onDragEnd={({ data }) => setEvents(data)}
+          containerStyle={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}
+        />
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: space.md,
+            padding: space.lg,
+            paddingBottom: insets.bottom + space.lg,
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+          }}>
+          <Tap
+            onPress={goBack}
+            style={{
+              flex: 1,
+              height: 50,
+              borderRadius: radius.control,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.line,
+            }}>
+            <T variant="bodyStrong">Cancel</T>
+          </Tap>
+          <Tap
+            onPress={save}
+            disabled={saving}
+            accessibilityRole="button"
+            style={{
+              flex: 2,
+              height: 50,
+              borderRadius: radius.control,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: c.accent,
+            }}>
+            <T variant="bodyStrong" style={{ color: c.accentText, fontSize: 16 }}>
+              {saving ? 'Saving…' : 'Save order'}
+            </T>
+          </Tap>
         </View>
       </GestureHandlerRootView>
     </>

@@ -362,9 +362,10 @@ export function MultiTimeline({
         })}
       </View>
 
-      <T variant="micro" tone="faint" style={{ marginTop: space.md, lineHeight: 15 }}>
-        Lines are 7-day averages against each event's own range, so they compare shape rather than
-        amount. Dashed is projected. Touch the chart to read the exact value for any single day.
+      <T variant="caption" tone="muted" style={{ marginTop: space.md }}>
+        Tap a name to show or hide its line. Lines are 7-day averages scaled to each event's own
+        range, so they compare shape, not amount. Dashed is projected. Touch the chart to read any
+        single day.
       </T>
     </View>
   );

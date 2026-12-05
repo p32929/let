@@ -1,23 +1,13 @@
-import { Button } from '@/components/ui/button';
-import { Text } from '@/components/ui/text';
 import { Stack, router } from 'expo-router';
 import * as React from 'react';
-import { View, ScrollView, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckIcon, XIcon, CircleIcon, ArrowRightIcon, ArrowLeftIcon } from 'lucide-react-native';
+import { Icon } from '@/components/ui/icon';
+import { T, Tap, useTheme, radius, space } from '@/lib/design/primitives';
 import { storage } from '@/lib/storage';
 
 const ONBOARDING_KEY = 'onboarding_completed';
-
-// App content data
-const APP_INFO = {
-  title: 'LET',
-  subtitle: 'Life Events Tracker',
-  description: 'LET stands for **Life Events Tracker** - a simple yet powerful app designed to help you track and understand the patterns in your daily life.',
-  whyTrack: [
-    'By tracking your daily activities and events, you can discover patterns that lead to your best days.',
-    'Understand what habits make you feel great, identify areas for improvement, and make data-driven decisions about your life.',
-  ],
-};
 
 const TRACKABLE_ITEMS = [
   { emoji: '📊', title: 'Daily Habits', description: 'Exercise, meditation, reading, water intake, and more' },
@@ -38,187 +28,230 @@ const COMMITMENTS = [
 
 const QUOTE = '"The best among you are those who bring the greatest benefit to others."';
 
-const BUTTON_STATES = {
-  notScrolled: 'Please read the terms above',
-  waiting: (seconds: number) => `Please wait ${seconds} second${seconds !== 1 ? 's' : ''}...`,
-  ready: 'I Accept & Commit to Goodness',
-};
+const STEPS = 3;
 
+/**
+ * First run, in three short steps instead of one long page: what LET is, how
+ * answering works, and the commitment. The commitment has its own page so it
+ * is read, without a forced scroll or a countdown.
+ */
 export default function OnboardingScreen() {
-  const [hasScrolledToBottom, setHasScrolledToBottom] = React.useState(false);
-  const [secondsRemaining, setSecondsRemaining] = React.useState(5);
-  const [canAccept, setCanAccept] = React.useState(false);
+  const [step, setStep] = React.useState(0);
   const insets = useSafeAreaInsets();
-  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  React.useEffect(() => {
-    if (hasScrolledToBottom && secondsRemaining > 0) {
-      timerRef.current = setTimeout(() => {
-        setSecondsRemaining((prev) => prev - 1);
-      }, 1000);
-    }
-
-    if (secondsRemaining === 0) {
-      setCanAccept(true);
-    }
-
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, [hasScrolledToBottom, secondsRemaining]);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
-    const isCloseToBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 50;
-
-    if (isCloseToBottom && !hasScrolledToBottom) {
-      setHasScrolledToBottom(true);
-    }
-  };
+  const { c } = useTheme();
 
   const handleAccept = async () => {
     await storage.setItem(ONBOARDING_KEY, 'true');
     router.replace('/');
   };
 
-  const getButtonText = () => {
-    if (!hasScrolledToBottom) return BUTTON_STATES.notScrolled;
-    if (secondsRemaining > 0) return BUTTON_STATES.waiting(secondsRemaining);
-    return BUTTON_STATES.ready;
-  };
+  const answerExample = (label: string, glyph: typeof CheckIcon, fill: string | null, note: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          height: 34,
+          minWidth: 112,
+          paddingHorizontal: 12,
+          borderRadius: radius.control,
+          backgroundColor: fill ?? c.surfaceAlt,
+          borderWidth: 1,
+          borderColor: fill ?? c.line,
+        }}>
+        <Icon as={glyph} size={14} color={fill ? '#FFFFFF' : c.textMuted} />
+        <T variant="bodyStrong" style={{ fontSize: 14, color: fill ? '#FFFFFF' : c.textMuted }}>
+          {label}
+        </T>
+      </View>
+      <T variant="caption" tone="muted" style={{ flex: 1 }}>
+        {note}
+      </T>
+    </View>
+  );
 
   return (
     <>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-      <View
-        className="flex-1 bg-white dark:bg-[#0a0a0a]"
-        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
-      >
+      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ padding: 24, paddingBottom: 120 }}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-        >
-          {/* App Title */}
-          <View className="items-center mb-8 mt-4">
-            <Text className="text-5xl font-bold text-[#0a0a0a] dark:text-[#fafafa] mb-2">
-              {APP_INFO.title}
-            </Text>
-            <Text className="text-lg text-[#737373] dark:text-[#a3a3a3] text-center">
-              {APP_INFO.subtitle}
-            </Text>
-          </View>
-
-          {/* What is LET */}
-          <Section title={`What is ${APP_INFO.title}?`}>
-            <Text className="text-base text-[#525252] dark:text-[#d4d4d4] leading-6">
-              {APP_INFO.description}
-            </Text>
-          </Section>
-
-          {/* What can you track */}
-          <Section title="What can you track?">
-            <View className="gap-3">
-              {TRACKABLE_ITEMS.map((item, index) => (
-                <TrackableItem key={index} {...item} />
-              ))}
-            </View>
-          </Section>
-
-          {/* Why track */}
-          <Section title="Why track your life?">
-            {APP_INFO.whyTrack.map((text, index) => (
-              <Text key={index} className="text-base text-[#525252] dark:text-[#d4d4d4] leading-6 mb-2">
-                {text}
-              </Text>
+          contentContainerStyle={{
+            padding: space.xl,
+            paddingTop: space.xxl,
+            maxWidth: 560,
+            width: '100%',
+            alignSelf: 'center',
+            flexGrow: 1,
+          }}>
+          {/* Step dots */}
+          <View style={{ flexDirection: 'row', gap: 6, marginBottom: space.xxl }}>
+            {Array.from({ length: STEPS }, (_, i) => (
+              <View
+                key={i}
+                style={{
+                  height: 6,
+                  width: i === step ? 22 : 6,
+                  borderRadius: 3,
+                  backgroundColor: i <= step ? c.accent : c.line,
+                }}
+              />
             ))}
-          </Section>
-
-          {/* Terms & Commitment */}
-          <View className="mb-8 bg-[#f5f5f5] dark:bg-[#171717] rounded-xl p-5">
-            <Text className="text-2xl font-bold text-[#0a0a0a] dark:text-[#fafafa] mb-4">
-              A Commitment to Goodness
-            </Text>
-            <Text className="text-base text-[#525252] dark:text-[#d4d4d4] leading-6 mb-4">
-              By using this app, you agree to the following commitment:
-            </Text>
-
-            <View className="gap-4">
-              {COMMITMENTS.map((commitment, index) => (
-                <CommitmentItem key={index} {...commitment} />
-              ))}
-            </View>
-
-            <Text className="text-sm text-[#737373] dark:text-[#a3a3a3] mt-5 italic text-center">
-              {QUOTE}
-            </Text>
           </View>
 
-          {/* Scroll indicator */}
-          {!hasScrolledToBottom && (
-            <View className="items-center py-4">
-              <Text className="text-sm text-[#737373] dark:text-[#a3a3a3] text-center">
-                ↓ Scroll down to continue ↓
-              </Text>
+          {step === 0 ? (
+            <View style={{ gap: space.lg }}>
+              <View
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 20,
+                  backgroundColor: c.accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <T variant="title" style={{ color: c.accentText }}>
+                  LET
+                </T>
+              </View>
+              <T variant="display">Life Events Tracker</T>
+              <T variant="body" tone="muted" style={{ fontSize: 17, lineHeight: 26 }}>
+                A simple way to log your days and find the patterns behind your best ones. Everything stays on your device, with no account.
+              </T>
+              <View style={{ gap: space.md, marginTop: space.md }}>
+                {TRACKABLE_ITEMS.map((item) => (
+                  <View
+                    key={item.title}
+                    style={{
+                      flexDirection: 'row',
+                      gap: space.md,
+                      alignItems: 'center',
+                      padding: space.md,
+                      borderRadius: radius.surface,
+                      backgroundColor: c.surface,
+                      borderWidth: 1,
+                      borderColor: c.line,
+                    }}>
+                    <T variant="title">{item.emoji}</T>
+                    <View style={{ flex: 1 }}>
+                      <T variant="bodyStrong">{item.title}</T>
+                      <T variant="caption" tone="muted">
+                        {item.description}
+                      </T>
+                    </View>
+                  </View>
+                ))}
+              </View>
             </View>
-          )}
+          ) : null}
+
+          {step === 1 ? (
+            <View style={{ gap: space.lg }}>
+              <T variant="display">You answer, LET learns</T>
+              <T variant="body" tone="muted" style={{ fontSize: 17, lineHeight: 26 }}>
+                Each day starts empty. Only what you answer is saved, so a day you skip is never counted as a "no".
+              </T>
+              <View
+                style={{
+                  gap: space.md,
+                  padding: space.lg,
+                  borderRadius: radius.surface,
+                  backgroundColor: c.surface,
+                  borderWidth: 1,
+                  borderColor: c.line,
+                }}>
+                {answerExample('Not answered', CircleIcon, null, 'Nothing saved. Skipped days are left out of your stats.')}
+                {answerExample('Yes', CheckIcon, c.accent, 'Tap Yes or No. Tap it again to clear it.')}
+                {answerExample('No', XIcon, '#5B6475', 'A real "no" is saved and counted.')}
+              </View>
+              <T variant="body" tone="muted">
+                Track yes/no habits, numbers like hours slept, or short notes. After a few weeks, Insights and Forecast show what tends to go together and what is likely next.
+              </T>
+            </View>
+          ) : null}
+
+          {step === 2 ? (
+            <View style={{ gap: space.lg }}>
+              <T variant="display">A Commitment to Goodness</T>
+              <T variant="body" tone="muted">
+                By using this app, you agree to the following commitment:
+              </T>
+              <View
+                style={{
+                  gap: space.md,
+                  padding: space.lg,
+                  borderRadius: radius.surface,
+                  backgroundColor: c.surface,
+                  borderWidth: 1,
+                  borderColor: c.line,
+                }}>
+                {COMMITMENTS.map((item) => (
+                  <View key={item.text} style={{ flexDirection: 'row', gap: space.md }}>
+                    <T variant="heading">{item.emoji}</T>
+                    <T variant="body" style={{ flex: 1 }}>
+                      {item.text}
+                    </T>
+                  </View>
+                ))}
+              </View>
+              <T variant="body" tone="muted" style={{ fontStyle: 'italic', textAlign: 'center' }}>
+                {QUOTE}
+              </T>
+            </View>
+          ) : null}
         </ScrollView>
 
-        {/* Fixed bottom button */}
+        {/* Navigation */}
         <View
-          className="absolute bottom-0 left-0 right-0 bg-white dark:bg-[#0a0a0a] border-t border-[#e5e5e5] dark:border-[#262626] p-4"
-          style={{ paddingBottom: insets.bottom + 16 }}
-        >
-          <Button
-            onPress={handleAccept}
-            disabled={!canAccept}
-            className={`h-14 ${canAccept ? 'bg-[#171717] dark:bg-[#fafafa]' : 'bg-[#e5e5e5] dark:bg-[#333333]'}`}
-          >
-            <Text className={`font-semibold text-base ${canAccept ? 'text-white dark:text-[#0a0a0a]' : 'text-[#525252] dark:text-[#a3a3a3]'}`}>
-              {getButtonText()}
-            </Text>
-          </Button>
+          style={{
+            flexDirection: 'row',
+            gap: space.md,
+            padding: space.lg,
+            borderTopWidth: 1,
+            borderTopColor: c.line,
+            maxWidth: 560,
+            width: '100%',
+            alignSelf: 'center',
+          }}>
+          {step > 0 ? (
+            <Tap
+              onPress={() => setStep(step - 1)}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={{
+                height: 50,
+                width: 50,
+                borderRadius: radius.control,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: c.surface,
+                borderWidth: 1,
+                borderColor: c.line,
+              }}>
+              <Icon as={ArrowLeftIcon} size={18} color={c.text} />
+            </Tap>
+          ) : null}
+          <Tap
+            onPress={() => (step < STEPS - 1 ? setStep(step + 1) : handleAccept())}
+            accessibilityRole="button"
+            style={{
+              flex: 1,
+              height: 50,
+              borderRadius: radius.control,
+              backgroundColor: c.accent,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: space.sm,
+            }}>
+            <T variant="bodyStrong" style={{ color: c.accentText, fontSize: 16 }}>
+              {step < STEPS - 1 ? 'Next' : 'I Accept & Commit to Goodness'}
+            </T>
+            {step < STEPS - 1 ? <Icon as={ArrowRightIcon} size={18} color={c.accentText} /> : null}
+          </Tap>
         </View>
       </View>
     </>
-  );
-}
-
-// Reusable components
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View className="mb-8">
-      <Text className="text-2xl font-bold text-[#0a0a0a] dark:text-[#fafafa] mb-4">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-function TrackableItem({ emoji, title, description }: { emoji: string; title: string; description: string }) {
-  return (
-    <View className="flex-row items-start">
-      <Text className="text-xl mr-3">{emoji}</Text>
-      <View className="flex-1">
-        <Text className="font-semibold text-[#0a0a0a] dark:text-[#fafafa]">{title}</Text>
-        <Text className="text-sm text-[#737373] dark:text-[#a3a3a3]">{description}</Text>
-      </View>
-    </View>
-  );
-}
-
-function CommitmentItem({ emoji, text }: { emoji: string; text: string }) {
-  return (
-    <View className="flex-row items-start">
-      <Text className="text-lg mr-3">{emoji}</Text>
-      <Text className="flex-1 text-base text-[#525252] dark:text-[#d4d4d4] leading-6">
-        {text}
-      </Text>
-    </View>
   );
 }
 

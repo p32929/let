@@ -1,19 +1,16 @@
-import { Text } from '@/components/ui/text';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Icon } from '@/components/ui/icon';
 import { Stack } from 'expo-router';
 import * as React from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import { View, ScrollView } from 'react-native';
 import { useEventsStore } from '@/lib/stores/events-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getEventValuesForDateRange } from '@/db/operations/events';
 import { format, parseISO, subDays } from 'date-fns';
 import { forecast, MIN_DAYS, type EventForecast } from '@/lib/forecast';
-import { CalendarClockIcon, HourglassIcon } from 'lucide-react-native';
-
-const card = 'bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg';
-const title = 'text-[#0a0a0a] dark:text-[#fafafa]';
-const muted = 'text-[#737373] dark:text-[#a3a3a3]';
+import { HourglassIcon } from 'lucide-react-native';
+import { T, Tap, useTheme, radius, space } from '@/lib/design/primitives';
+import { tint } from '@/lib/design/tokens';
+import { logError } from '@/lib/error-tracker';
 
 // What to show as the main number for an event on a day.
 function headline(f: EventForecast, i: number): string {
@@ -27,6 +24,7 @@ export default function ForecastScreen() {
   const { events, loadEvents } = useEventsStore();
   const triedLoad = React.useRef(false);
   const insets = useSafeAreaInsets();
+  const { c, isDark } = useTheme();
   const [forecasts, setForecasts] = React.useState<EventForecast[] | null>(null);
   const [selected, setSelected] = React.useState(0);
 
@@ -46,148 +44,262 @@ export default function ForecastScreen() {
     const today = format(new Date(), 'yyyy-MM-dd');
     const start = format(subDays(new Date(), 130), 'yyyy-MM-dd');
     Promise.all(
-      events.map(async event => ({ event, values: await getEventValuesForDateRange(event.id, start, today) }))
+      events.map(async (event) => ({ event, values: await getEventValuesForDateRange(event.id, start, today) }))
     )
-      .then(inputs => setForecasts(forecast(inputs, today)))
-      .catch(error => {
-        console.error('Failed to build forecast:', error);
+      .then((inputs) => setForecasts(forecast(inputs, today)))
+      .catch((error) => {
+        logError(error as Error, { action: 'build-forecast' });
         setForecasts([]);
       });
   }, [events]);
 
+  const surface = {
+    backgroundColor: c.surface,
+    borderRadius: radius.surface,
+    borderWidth: 1,
+    borderColor: c.line,
+  } as const;
+
   if (!forecasts) {
     return (
-      <View className="flex-1 bg-[#fafafa] dark:bg-black p-4 gap-4">
+      <View style={{ flex: 1, backgroundColor: c.bg, padding: space.lg, gap: space.md }}>
         <Stack.Screen options={{ title: 'Forecast' }} />
-        {[1, 2, 3].map(i => <Skeleton key={i} className="h-32 w-full rounded-lg" />)}
+        {[1, 2, 3].map((i) => (
+          <View key={i} style={{ ...surface, height: 120 }} />
+        ))}
       </View>
     );
   }
 
-  const ready = forecasts.filter(f => f.daysNeeded === 0);
-  const waiting = forecasts.filter(f => f.daysNeeded > 0);
-  const days = ready[0]?.days.map(d => d.date) ?? [];
+  const ready = forecasts.filter((f) => f.daysNeeded === 0);
+  const waiting = forecasts.filter((f) => f.daysNeeded > 0);
+  const days = ready[0]?.days.map((d) => d.date) ?? [];
   const sel = Math.min(selected, Math.max(0, days.length - 1));
-  const dayRows = ready
-    .map(f => ({ f, d: f.days[sel] }))
-    .sort((a, b) => b.d.probability - a.d.probability);
+  const dayRows = ready.map((f) => ({ f, d: f.days[sel] })).sort((a, b) => b.d.probability - a.d.probability);
 
   return (
-    <View className="flex-1 bg-[#fafafa] dark:bg-black">
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ title: 'Forecast' }} />
-      <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}>
-        <View className="flex-row items-center mb-1">
-          <Icon as={CalendarClockIcon} className="size-5 text-[#0a0a0a] dark:text-[#fafafa] mr-2" />
-          <Text className={`text-lg font-bold ${title}`}>Next {days.length || 14} days</Text>
+      <ScrollView
+        contentContainerStyle={{
+          padding: space.lg,
+          paddingBottom: insets.bottom + 32,
+          gap: space.lg,
+          maxWidth: 760,
+          width: '100%',
+          alignSelf: 'center',
+        }}>
+        <View>
+          <T variant="title">Next {days.length || 14} days</T>
+          <T variant="body" tone="muted" style={{ marginTop: space.xs }}>
+            A guess from the days you answered: the day of the week, your recent days, and things that repeat. Days you skipped are left out. Tap a day to see why.
+          </T>
         </View>
-        <Text className={`text-sm mb-4 ${muted}`}>
-          A guess from your own history: the day of the week, your recent days, and things that repeat every few days. Stronger colour means more likely. Tap a day to see why.
-        </Text>
 
         {ready.length === 0 ? (
-          <View className={`${card} p-6 items-center mb-6`}>
-            <Icon as={HourglassIcon} className="size-10 text-[#a3a3a3] mb-3" />
-            <Text className={`text-base font-semibold text-center mb-1 ${title}`}>Not enough history yet</Text>
-            <Text className={`text-sm text-center ${muted}`}>
+          <View style={{ ...surface, padding: space.xl, alignItems: 'center' }}>
+            <View
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: c.accentSoft,
+                marginBottom: space.md,
+              }}>
+              <Icon as={HourglassIcon} size={24} color={c.accent} />
+            </View>
+            <T variant="heading" style={{ textAlign: 'center' }}>
+              Not enough history yet
+            </T>
+            <T variant="body" tone="muted" style={{ textAlign: 'center', marginTop: space.xs }}>
               {forecasts.length === 0
-                ? 'Add an event and track it for a while to see a forecast.'
-                : `The forecast needs ${MIN_DAYS} days of tracking. Keep going for ${Math.min(...forecasts.map(f => f.daysNeeded))} more days.`}
-            </Text>
+                ? 'Add an event and answer it for a while to see a forecast.'
+                : `The forecast needs ${MIN_DAYS} answered days. Answer ${Math.min(...forecasts.map((f) => f.daysNeeded))} more to see it.`}
+            </T>
           </View>
         ) : (
           <>
             {/* Day strip */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4" contentContainerStyle={{ gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
               {days.map((date, i) => {
                 const top = ready
-                  .map(f => ({ color: f.event.color, p: f.days[i].probability }))
+                  .map((f) => ({ color: f.event.color, p: f.days[i].probability }))
                   .sort((a, b) => b.p - a.p)
                   .slice(0, 5);
-                const likely = ready.filter(f => f.days[i].probability >= 0.5).length;
+                const likely = ready.filter((f) => f.days[i].probability >= 0.5).length;
                 const active = i === sel;
                 return (
-                  <Pressable
+                  <Tap
                     key={date}
                     onPress={() => setSelected(i)}
-                    className={`${card} items-center py-2 ${active ? 'border-2 border-[#0a0a0a] dark:border-[#fafafa]' : ''}`}
-                    style={{ width: 64 }}
-                  >
-                    <Text className={`text-xs ${muted}`}>{format(parseISO(date), 'EEE')}</Text>
-                    <Text className={`text-lg font-bold ${title}`}>{format(parseISO(date), 'd')}</Text>
-                    <View className="gap-1 my-1">
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${format(parseISO(date), 'EEEE, MMMM d')}, ${likely} likely`}
+                    style={{
+                      width: 66,
+                      alignItems: 'center',
+                      paddingVertical: space.sm,
+                      borderRadius: radius.control,
+                      backgroundColor: active ? c.accent : c.surface,
+                      borderWidth: 1,
+                      borderColor: active ? c.accent : c.line,
+                    }}>
+                    <T variant="micro" uppercase style={{ color: active ? c.accentText : c.textFaint }}>
+                      {format(parseISO(date), 'EEE')}
+                    </T>
+                    <T variant="heading" style={{ color: active ? c.accentText : c.text }}>
+                      {format(parseISO(date), 'd')}
+                    </T>
+                    <View style={{ gap: 3, marginVertical: 5 }}>
                       {top.map((t, k) => (
-                        <View key={k} style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: t.color, opacity: 0.1 + t.p * 0.9 }} />
+                        <View
+                          key={k}
+                          style={{
+                            width: 40,
+                            height: 5,
+                            borderRadius: 3,
+                            backgroundColor: active ? c.accentText : t.color,
+                            opacity: 0.15 + t.p * 0.85,
+                          }}
+                        />
                       ))}
                     </View>
-                    <Text className={`text-[10px] ${muted}`}>{likely} likely</Text>
-                  </Pressable>
+                    <T variant="micro" style={{ color: active ? c.accentText : c.textMuted }}>
+                      {likely} likely
+                    </T>
+                  </Tap>
                 );
               })}
             </ScrollView>
 
             {/* Selected day */}
-            <View className={`${card} p-4 mb-6`}>
-              <Text className={`text-base font-bold mb-3 ${title}`}>
-                {days[sel] ? format(parseISO(days[sel]), 'EEEE, MMMM d') : ''}
-              </Text>
-              <View className="gap-4">
-                {dayRows.map(({ f, d }) => (
-                  <View key={f.event.id} style={{ borderLeftWidth: 4, borderLeftColor: f.event.color }} className="pl-3">
-                    <View className="flex-row items-center justify-between">
-                      <Text className={`text-base font-semibold flex-1 mr-2 ${title}`} numberOfLines={1}>{f.event.name}</Text>
-                      <Text className={`text-base font-bold ${title}`}>{headline(f, sel)}</Text>
-                    </View>
-                    <View className="h-1.5 rounded-full bg-[#f5f5f5] dark:bg-[#262626] my-1.5 overflow-hidden">
-                      <View style={{ width: `${Math.round(d.probability * 100)}%`, height: '100%', backgroundColor: f.event.color }} />
-                    </View>
-                    <Text className={`text-sm ${muted}`}>{d.reason}</Text>
+            <View style={{ ...surface, padding: space.lg, gap: space.lg }}>
+              <T variant="heading">{days[sel] ? format(parseISO(days[sel]), 'EEEE, MMMM d') : ''}</T>
+              {dayRows.map(({ f, d }) => (
+                <View key={f.event.id} style={{ gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: f.event.color }} />
+                    <T variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                      {f.event.name}
+                    </T>
+                    <T variant="bodyStrong">{headline(f, sel)}</T>
                   </View>
-                ))}
-              </View>
+                  <View style={{ height: 6, borderRadius: 3, backgroundColor: c.surfaceAlt, overflow: 'hidden' }}>
+                    <View
+                      style={{
+                        width: `${Math.round(d.probability * 100)}%`,
+                        height: 6,
+                        borderRadius: 3,
+                        backgroundColor: f.event.color,
+                      }}
+                    />
+                  </View>
+                  <T variant="caption" tone="muted">
+                    {d.reason}
+                  </T>
+                </View>
+              ))}
             </View>
 
             {/* Past vs predicted */}
-            <Text className={`text-lg font-bold mb-1 ${title}`}>Past vs predicted</Text>
-            <View className="flex-row justify-between mb-2">
-              <Text className={`text-xs ${muted}`}>Last 14 days (what happened)</Text>
-              <Text className={`text-xs ${muted}`}>Next 14 days (chance)</Text>
+            <View>
+              <T variant="heading">Past vs predicted</T>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs }}>
+                <T variant="caption" tone="muted">
+                  Last 14 days
+                </T>
+                <T variant="caption" tone="muted">
+                  Next 14 days
+                </T>
+              </View>
             </View>
-            <View className={`${card} p-4 mb-6 gap-3`}>
-              {ready.map(f => {
-                const max = Math.max(1, ...f.past.map(p => p.value ?? 0));
+            <View style={{ ...surface, padding: space.lg, gap: space.md }}>
+              {ready.map((f) => {
+                const max = Math.max(1, ...f.past.map((p) => p.value ?? 0));
                 return (
                   <View key={f.event.id}>
-                    <Text className={`text-xs mb-1 ${title}`} numberOfLines={1}>{f.event.name}</Text>
-                    <View className="flex-row items-center" style={{ gap: 2 }}>
-                      {f.past.map(p => (
-                        <View key={p.date} className="flex-1 rounded-sm" style={{ height: 12, backgroundColor: f.event.color, opacity: p.value ? 0.15 + 0.85 * (p.value / max) : 0.08 }} />
+                    <T variant="caption" numberOfLines={1} style={{ marginBottom: 4 }}>
+                      {f.event.name}
+                    </T>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                      {f.past.map((p) => (
+                        <View
+                          key={p.date}
+                          style={{
+                            flex: 1,
+                            height: 14,
+                            borderRadius: 3,
+                            // Not answered: an empty outline. A "no" or 0: a faint fill.
+                            backgroundColor:
+                              p.value === null
+                                ? 'transparent'
+                                : tint(f.event.color, 0.15 + 0.85 * (p.value / max), isDark),
+                            borderWidth: p.value === null ? 1 : 0,
+                            borderColor: c.lineStrong,
+                            borderStyle: 'dashed',
+                          }}
+                        />
                       ))}
-                      <View style={{ width: 2, height: 16, marginHorizontal: 2 }} className="bg-[#0a0a0a] dark:bg-[#fafafa]" />
-                      {f.days.map(d => (
-                        <View key={d.date} className="flex-1 rounded-sm" style={{ height: 12, borderWidth: 1, borderColor: f.event.color, backgroundColor: f.event.color + Math.round(d.probability * 255).toString(16).padStart(2, '0') }} />
+                      <View style={{ width: 2, height: 18, marginHorizontal: 3, backgroundColor: c.text }} />
+                      {f.days.map((d) => (
+                        <View
+                          key={d.date}
+                          style={{
+                            flex: 1,
+                            height: 14,
+                            borderRadius: 3,
+                            borderWidth: 1,
+                            borderColor: f.event.color,
+                            backgroundColor: tint(f.event.color, d.probability, isDark),
+                          }}
+                        />
                       ))}
                     </View>
                   </View>
                 );
               })}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginTop: space.xs }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View
+                    style={{ width: 14, height: 10, borderRadius: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: c.lineStrong }}
+                  />
+                  <T variant="caption" tone="muted">
+                    Not answered
+                  </T>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 14, height: 10, borderRadius: 2, backgroundColor: tint(c.accent, 0.2, isDark) }} />
+                  <T variant="caption" tone="muted">
+                    No / low
+                  </T>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 14, height: 10, borderRadius: 2, backgroundColor: c.accent }} />
+                  <T variant="caption" tone="muted">
+                    Yes / high
+                  </T>
+                </View>
+              </View>
             </View>
           </>
         )}
 
         {waiting.length > 0 && (
-          <View className={`${card} p-4`}>
-            <Text className={`text-base font-bold mb-2 ${title}`}>Needs more history</Text>
-            {waiting.map(f => (
-              <Text key={f.event.id} className={`text-sm mb-1 ${muted}`}>
-                {f.event.name}: track {f.daysNeeded} more {f.daysNeeded === 1 ? 'day' : 'days'} to see a forecast.
-              </Text>
+          <View style={{ ...surface, padding: space.lg, gap: space.xs }}>
+            <T variant="heading">Needs more answers</T>
+            {waiting.map((f) => (
+              <T key={f.event.id} variant="body" tone="muted">
+                {f.event.name}: answer {f.daysNeeded} more {f.daysNeeded === 1 ? 'day' : 'days'} to see a forecast.
+              </T>
             ))}
           </View>
         )}
 
-        <Text className={`text-xs mt-4 text-center ${muted}`}>
+        <T variant="caption" tone="faint" style={{ textAlign: 'center' }}>
           A forecast is a guess from patterns, not a promise.
-        </Text>
+        </T>
       </ScrollView>
     </View>
   );
