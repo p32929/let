@@ -91,14 +91,16 @@ export default function InsightsScreen() {
     }
   }, [events.length]);
 
-  // Nine lines at once is a tangle: start with the first three, the rest are
-  // one tap away on the chips under the chart.
+  // Nine lines at once is a tangle: start with the first three events that have
+  // answers (an empty one draws no line), the rest are one tap away on the chips.
   const seededHidden = React.useRef(false);
   React.useEffect(() => {
-    if (seededHidden.current || events.length === 0) return;
+    if (seededHidden.current || events.length === 0 || !panel) return;
     seededHidden.current = true;
-    if (events.length > 3) setHidden(new Set(events.slice(3).map((e) => e.id)));
-  }, [events]);
+    const answered = new Set(panel.series.filter((s) => s.observedCount > 0).map((s) => s.event.id));
+    const shown = new Set([...new Set([...events.filter((e) => answered.has(e.id)), ...events])].slice(0, 3).map((e) => e.id));
+    if (events.length > 3) setHidden(new Set(events.filter((e) => !shown.has(e.id)).map((e) => e.id)));
+  }, [events, panel]);
 
   React.useEffect(() => {
     let cancelled = false;

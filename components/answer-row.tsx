@@ -147,7 +147,7 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
                 borderColor: c.textFaint,
               }}
             />
-            <T variant="caption" tone={answered ? 'muted' : 'faint'} numberOfLines={1}>
+            <T variant="caption" tone={answered ? 'muted' : 'faint'} numberOfLines={2}>
               {status}
             </T>
           </View>

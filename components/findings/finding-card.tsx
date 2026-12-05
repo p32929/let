@@ -82,7 +82,7 @@ export function FindingCard({ finding }: { finding: Finding }) {
           </T>
           {finding.ciDisplay ? (
             <T variant="caption" tone="faint" mono>
-              likely between {finding.ciDisplay}
+              likely between {finding.ciDisplay.replace(' to ', ' and ')}
             </T>
           ) : null}
         </View>

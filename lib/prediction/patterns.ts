@@ -171,7 +171,7 @@ function describeTest(t: {
 /** Emits the CI evidence row only when an interval could be estimated. */
 function ciEvidence(ci: Interval | null): Evidence[] {
   return ci && Number.isFinite(ci.lo) && Number.isFinite(ci.hi)
-    ? [{ label: 'Likely size of the difference', value: `${fmtNum(ci.lo)} to ${fmtNum(ci.hi)}` }]
+    ? [{ label: 'Likely difference', value: `${fmtNum(ci.lo)} to ${fmtNum(ci.hi)}` }]
     : [];
 }
 

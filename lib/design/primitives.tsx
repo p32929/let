@@ -101,12 +101,24 @@ export function Tap({
   children,
   style,
   disabled,
+  onPressIn,
+  onPressOut,
   ...rest
 }: PressableProps & { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  // A plain style array, not a style function: NativeWind on Android drops style functions.
+  const [pressed, setPressed] = React.useState(false);
   return (
     <Pressable
       disabled={disabled}
-      style={({ pressed }) => [
+      onPressIn={(e) => {
+        setPressed(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        setPressed(false);
+        onPressOut?.(e);
+      }}
+      style={[
         style as any,
         pressed && !disabled ? { opacity: 0.62, transform: [{ scale: 0.985 }] } : null,
         disabled ? { opacity: 0.4 } : null,
