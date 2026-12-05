@@ -2,18 +2,52 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Skeleton } from '@/components/ui/skeleton';
+import { T, Tap, Empty, useTheme, radius, space } from '@/lib/design/primitives';
+import { tint } from '@/lib/design/tokens';
 import { Stack, router } from 'expo-router';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, ArrowUpDownIcon, BarChart3Icon, MoreVerticalIcon, CheckCircleIcon, CircleDotIcon, CircleIcon, SunIcon, MoonIcon, DownloadIcon, UploadIcon, DatabaseIcon, TrashIcon, CalendarIcon, LayoutDashboardIcon, AlertCircleIcon, InfoIcon, CalendarClockIcon } from 'lucide-react-native';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  ArrowUpDownIcon,
+  BarChart3Icon,
+  MoreVerticalIcon,
+  CheckCircleIcon,
+  CircleDotIcon,
+  CircleIcon,
+  SunIcon,
+  MoonIcon,
+  DownloadIcon,
+  UploadIcon,
+  DatabaseIcon,
+  TrashIcon,
+  CalendarIcon,
+  AlertCircleIcon,
+  InfoIcon,
+  CalendarClockIcon,
+} from 'lucide-react-native';
 import Constants from 'expo-constants';
 import * as React from 'react';
 import { View, ScrollView, Pressable, Platform, Linking } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, runOnJS } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  runOnJS,
+} from 'react-native-reanimated';
 import { useColorScheme } from 'nativewind';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEventsStore } from '@/lib/stores/events-store';
-import { getWeekDays, formatDate, isToday, getNextWeek, getPreviousWeek, getDayName } from '@/lib/date-utils';
+import {
+  getWeekDays,
+  formatDate,
+  isToday,
+  getNextWeek,
+  getPreviousWeek,
+  getDayName,
+} from '@/lib/date-utils';
 import { EventTracker } from '@/components/event-tracker';
 import { addSampleData } from '@/lib/sample-data';
 import { getEventValuesForDateRange } from '@/db/operations/events';
@@ -55,48 +89,65 @@ export default function HomeScreen() {
   const [importProgress, setImportProgress] = React.useState(0);
   const [importMessage, setImportMessage] = React.useState('');
   const [clearExisting, setClearExisting] = React.useState(false);
-  const [weekEventCompletion, setWeekEventCompletion] = React.useState<Record<string, { total: number; completed: number }>>({});
+  const [weekEventCompletion, setWeekEventCompletion] = React.useState<
+    Record<string, { total: number; completed: number }>
+  >({});
   const { events, loadEvents, isLoading } = useEventsStore();
   const { colorScheme, setColorScheme } = useColorScheme();
+  const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   // Check if any modal/dialog is showing (excluding menu - menu shouldn't block header buttons)
-  const isAnyDialogShowing = loadingSampleData || isResetting || importingData ||
-    showCalendar || showImportDialog || showResetDialog ||
-    showNoEventsDialog || showSampleDataDialog;
+  const isAnyDialogShowing =
+    loadingSampleData ||
+    isResetting ||
+    importingData ||
+    showCalendar ||
+    showImportDialog ||
+    showResetDialog ||
+    showNoEventsDialog ||
+    showSampleDataDialog;
 
   // Check if any blocking dialog is showing (includes menu for other UI elements)
   const isBlockingDialogShowing = isAnyDialogShowing || showMenu;
 
   // Memoize header right component to prevent re-creation on every render
-  const headerRight = React.useCallback(() => (
-    <View className="flex-row gap-1">
-      <Button
-        size="icon"
-        variant="ghost"
-        className="rounded-full"
-        onPress={() => setShowMenu(!showMenu)}
-        disabled={isAnyDialogShowing}
-      >
-        <Icon as={MoreVerticalIcon} className="size-5" />
-      </Button>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="rounded-full"
-        onPress={() => router.push('/add-event')}
-        disabled={isAnyDialogShowing}
-      >
-        <Icon as={PlusIcon} className="size-5" />
-      </Button>
-    </View>
-  ), [showMenu, isAnyDialogShowing]);
+  const headerRight = React.useCallback(
+    () => (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        <Tap
+          onPress={() => setShowMenu(!showMenu)}
+          disabled={isAnyDialogShowing}
+          style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon as={MoreVerticalIcon} size={20} color={c.text} />
+        </Tap>
+        <Tap
+          onPress={() => router.push('/add-event')}
+          disabled={isAnyDialogShowing}
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 999,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: c.inverse,
+            marginRight: 4,
+          }}>
+          <Icon as={PlusIcon} size={18} color={c.inverseText} />
+        </Tap>
+      </View>
+    ),
+    [showMenu, isAnyDialogShowing, c]
+  );
 
   // Memoize screen options
-  const screenOptions = React.useMemo(() => ({
-    title: 'LET',
-    headerRight,
-  }), [headerRight]);
+  const screenOptions = React.useMemo(
+    () => ({
+      title: 'LET',
+      headerRight,
+    }),
+    [headerRight]
+  );
 
   // Animated values for swipe gestures
   const translateX = useSharedValue(0);
@@ -357,647 +408,746 @@ export default function HomeScreen() {
     <>
       <Stack.Screen options={screenOptions} />
 
-      <View className="flex-1 bg-white dark:bg-[#0a0a0a] relative">
-        <View className="border-b border-[#e5e5e5] dark:border-[#262626] p-4">
-          {/* Week Navigation */}
-            <View className="flex-row items-center justify-between mb-4">
-              <Button
-                size="icon"
-                variant="ghost"
-                onPress={handlePreviousWeek}
-                className="rounded-full"
-                disabled={isBlockingDialogShowing}
-              >
-                <Icon as={ChevronLeftIcon} className="size-5" />
-              </Button>
-              <Pressable
-                onPress={() => setShowCalendar(true)}
-                className="flex-1 items-center"
-                disabled={isBlockingDialogShowing}
-              >
-                <Text className="text-lg font-semibold text-[#0a0a0a] dark:text-[#fafafa]">
-                  {formatDate(weekDays[0], 'MMM d')} - {formatDate(weekDays[6], 'MMM d, yyyy')}
-                </Text>
-              </Pressable>
-              <Button
-                size="icon"
-                variant="ghost"
-                onPress={handleNextWeek}
-                className="rounded-full"
-                disabled={isBlockingDialogShowing}
-              >
-                <Icon as={ChevronRightIcon} className="size-5" />
-              </Button>
-            </View>
+      <View style={{ flex: 1, backgroundColor: c.bg }}>
+        {/* Week bar. Completion is shown as a fill under the date rather than
+            as a separate badge, so the strip stays a date picker first. */}
+        <View
+          style={{
+            paddingHorizontal: space.lg,
+            paddingTop: space.md,
+            paddingBottom: space.lg,
+            borderBottomWidth: 1,
+            borderBottomColor: c.line,
+          }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: space.lg,
+            }}>
+            <Tap
+              onPress={handlePreviousWeek}
+              disabled={isBlockingDialogShowing}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 999,
+              }}>
+              <Icon as={ChevronLeftIcon} size={18} color={c.textMuted} />
+            </Tap>
 
-            {/* Week Days */}
-            <View className="flex-row justify-between">
-              {weekDays.map((day) => {
-                const selected = formatDate(day) === formatDate(selectedDate);
-                const today = isToday(day);
-                const isFuture = day > new Date();
-                const dateStr = formatDate(day);
-                const completion = weekEventCompletion[dateStr];
-                const completionPercent = completion ? (completion.completed / completion.total) * 100 : 0;
+            <Tap
+              onPress={() => setShowCalendar(true)}
+              disabled={isBlockingDialogShowing}
+              style={{ alignItems: 'center' }}>
+              <T variant="heading">
+                {formatDate(weekDays[0], 'MMM d')} to {formatDate(weekDays[6], 'MMM d')}
+              </T>
+              <T variant="micro" tone="faint" uppercase style={{ marginTop: 2 }}>
+                {formatDate(weekDays[6], 'yyyy')}
+              </T>
+            </Tap>
 
-                return (
-                  <Pressable
-                    key={formatDate(day)}
-                    onPress={() => !isFuture && handleDaySelect(day)}
-                    disabled={isFuture}
-                    className={`items-center justify-center rounded-lg p-2 flex-1 mx-0.5 relative ${
-                      selected ? 'bg-[#171717] dark:bg-[#fafafa]' : today ? 'bg-[#f5f5f5] dark:bg-[#262626]' : ''
-                    } ${isFuture ? 'opacity-40' : ''}`}
-                  >
-                    <Text
-                      className={`text-xs ${
-                        selected ? 'text-[#fafafa] dark:text-[#171717]' : 'text-[#737373] dark:text-[#a3a3a3]'
-                      }`}
-                    >
-                      {getDayName(day)}
-                    </Text>
-                    <Text
-                      className={`text-lg font-semibold ${
-                        selected ? 'text-[#fafafa] dark:text-[#171717]' : 'text-[#0a0a0a] dark:text-[#fafafa]'
-                      }`}
-                    >
-                      {formatDate(day, 'd')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <Tap
+              onPress={handleNextWeek}
+              disabled={isBlockingDialogShowing}
+              style={{
+                width: 34,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 999,
+              }}>
+              <Icon as={ChevronRightIcon} size={18} color={c.textMuted} />
+            </Tap>
           </View>
 
-        {/* Events List */}
-        <KeyboardAwareScrollView
-            style={{ flex: 1, padding: 16 }}
-            contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            bottomOffset={20}
-          >
-            {isLoading || isResetting ? (
-              <View className="gap-3">
-                {/* Show 3 skeleton loaders */}
-                {[1, 2, 3].map((i) => (
-                  <View key={i} className="bg-card border border-border rounded-lg p-4">
-                    <View className="flex-row items-center gap-3 mb-3">
-                      <Skeleton className="w-1 h-16 rounded" />
-                      <View className="flex-1 gap-2">
-                        <Skeleton className="h-5 w-32 rounded" />
-                        <Skeleton className="h-4 w-20 rounded" />
-                      </View>
-                    </View>
-                    <Skeleton className="h-10 w-full rounded" />
-                  </View>
-                ))}
-              </View>
-            ) : events.length === 0 ? (
-              <View className="items-center justify-center py-12">
-                <Text className="text-center text-[#737373] dark:text-[#a3a3a3] mb-2">No events yet</Text>
-                <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
-                  Tap the + button to create your first event
-                </Text>
-              </View>
-            ) : (
-              <View className="gap-3">
-                {events.map((event) => (
-                  <EventTracker key={event.id} event={event} date={selectedDate} />
-                ))}
-              </View>
-            )}
-          </KeyboardAwareScrollView>
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {weekDays.map((day) => {
+              const dateStr = formatDate(day);
+              const selected = dateStr === formatDate(selectedDate);
+              const today = isToday(day);
+              const isFuture = day > new Date();
+              const completion = weekEventCompletion[dateStr];
+              const ratio =
+                completion && completion.total > 0 ? completion.completed / completion.total : 0;
 
-        {/* Popup Menu */}
+              return (
+                <Tap
+                  key={dateStr}
+                  onPress={() => !isFuture && handleDaySelect(day)}
+                  disabled={isFuture || isBlockingDialogShowing}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    paddingTop: space.sm,
+                    paddingBottom: 7,
+                    borderRadius: radius.control,
+                    backgroundColor: selected ? c.inverse : today ? c.surfaceAlt : 'transparent',
+                    opacity: isFuture ? 0.3 : 1,
+                    overflow: 'hidden',
+                  }}>
+                  <T variant="micro" tone={selected ? 'inverse' : 'faint'} uppercase>
+                    {getDayName(day)}
+                  </T>
+                  <T
+                    variant="bodyStrong"
+                    mono
+                    tone={selected ? 'inverse' : 'default'}
+                    style={{ marginTop: 2, fontSize: 16 }}>
+                    {formatDate(day, 'd')}
+                  </T>
+                  {/* Progress rail: how much of that day is logged. */}
+                  <View
+                    style={{
+                      height: 3,
+                      width: 20,
+                      borderRadius: 2,
+                      marginTop: 6,
+                      backgroundColor: selected ? tint(c.inverseText, 0.25, isDark) : c.line,
+                      overflow: 'hidden',
+                    }}>
+                    <View
+                      style={{
+                        height: 3,
+                        width: `${Math.round(ratio * 100)}%`,
+                        borderRadius: 2,
+                        backgroundColor: selected
+                          ? c.inverseText
+                          : ratio >= 1
+                            ? c.accent
+                            : c.lineStrong,
+                      }}
+                    />
+                  </View>
+                </Tap>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Events for the selected day */}
+        <KeyboardAwareScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + 40 }}
+          showsVerticalScrollIndicator={false}
+          bottomOffset={20}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'baseline',
+              justifyContent: 'space-between',
+              marginBottom: space.lg,
+            }}>
+            <T variant="title">
+              {isToday(selectedDate) ? 'Today' : formatDate(selectedDate, 'EEEE')}
+            </T>
+            {events.length > 0 ? (
+              <T variant="caption" tone="faint" mono>
+                {weekEventCompletion[formatDate(selectedDate)]?.completed ?? 0}/{events.length}{' '}
+                logged
+              </T>
+            ) : null}
+          </View>
+
+          {isLoading || isResetting ? (
+            <View style={{ gap: space.md }}>
+              {[0, 1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  style={{
+                    height: 68,
+                    borderRadius: radius.surface,
+                    backgroundColor: c.surface,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                  }}
+                />
+              ))}
+            </View>
+          ) : events.length === 0 ? (
+            <Empty
+              title="Nothing tracked yet"
+              body="Add the first thing you want to keep an eye on. Sleep, mood, workouts, anything you can answer once a day."
+            />
+          ) : (
+            <View style={{ gap: space.md }}>
+              {events.map((event) => (
+                <EventTracker key={event.id} event={event} date={selectedDate} />
+              ))}
+            </View>
+          )}
+        </KeyboardAwareScrollView>
+
+        {/* Overflow menu. One list, hairline separated, destructive action
+            set apart at the bottom rather than coloured mid-list. */}
         {showMenu && (
           <>
-            {/* Backdrop - close menu when clicking outside */}
             <Pressable
-              className="absolute inset-0 z-[99]"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 99 }}
               onPress={() => setShowMenu(false)}
             />
             <View
-              className="absolute bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg shadow-2xl overflow-hidden z-[100]"
               style={{
-                top: 12,
-                right: 16,
-                minWidth: 200,
-                elevation: 8
-              }}
-            >
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                if (events.length === 0) {
-                  setShowNoEventsDialog(true);
-                } else {
-                  router.push('/dashboard' as any);
-                }
-              }}
-            >
-              <Icon as={LayoutDashboardIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Dashboard</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                if (events.length === 0) {
-                  setShowNoEventsDialog(true);
-                } else {
-                  router.push('/patterns' as any);
-                }
-              }}
-            >
-              <Icon as={BarChart3Icon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Patterns</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                if (events.length === 0) {
-                  setShowNoEventsDialog(true);
-                } else {
-                  router.push('/forecast' as any);
-                }
-              }}
-            >
-              <Icon as={CalendarClockIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Forecast</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                if (events.length === 0) {
-                  setShowNoEventsDialog(true);
-                } else {
-                  router.push('/reorder-events' as any);
-                }
-              }}
-            >
-              <Icon as={ArrowUpDownIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Organize Events</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={handleExportData}
-            >
-              <Icon as={DownloadIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Export Data</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={handleOpenImportDialog}
-            >
-              <Icon as={UploadIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Import Data</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                setShowSampleDataDialog(true);
-              }}
-            >
-              <Icon as={DatabaseIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Load Sample Data</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                router.push('/crash-reports' as any);
-              }}
-            >
-              <Icon as={AlertCircleIcon} className="size-5 mr-3 text-[#f97316] dark:text-[#fb923c]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">Crash Reports</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                setShowResetDialog(true);
-              }}
-            >
-              <Icon as={TrashIcon} className="size-5 mr-3 text-[#ef4444] dark:text-[#dc2626]" />
-              <Text className="text-base text-[#ef4444] dark:text-[#dc2626]">Reset All Data</Text>
-            </Pressable>
-            <Pressable
-              className="flex-row items-center px-4 py-3 border-b border-[#e5e5e5] dark:border-[#262626] hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
-              }}
-            >
-              <Icon as={colorScheme === 'dark' ? SunIcon : MoonIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">{colorScheme === 'dark' ? 'Light Mode' : 'Dark Mode'}</Text>
-            </Pressable>
-            {/* Version Info / About */}
-            <Pressable
-              className="flex-row items-center px-4 py-3 hover:bg-muted/50 active:bg-[#f5f5f5] dark:active:bg-[#262626]"
-              onPress={() => {
-                setShowMenu(false);
-                setShowAboutDialog(true);
-              }}
-            >
-              <Icon as={InfoIcon} className="size-5 mr-3 text-[#0a0a0a] dark:text-[#fafafa]" />
-              <Text className="text-base text-[#0a0a0a] dark:text-[#fafafa]">
-                v{Constants.expoConfig?.version || '1.0.0'}({Constants.expoConfig?.android?.versionCode || 1})
-              </Text>
-            </Pressable>
-          </View>
+                position: 'absolute',
+                top: 8,
+                right: space.lg,
+                minWidth: 236,
+                zIndex: 100,
+                backgroundColor: c.surface,
+                borderRadius: radius.surface,
+                borderWidth: 1,
+                borderColor: c.lineStrong,
+                overflow: 'hidden',
+                elevation: 12,
+              }}>
+              {(
+                [
+                  { icon: BarChart3Icon, label: 'Insights', route: '/insights', needsEvents: true },
+                  { icon: CalendarClockIcon, label: 'Forecast', route: '/forecast', needsEvents: true },
+                  {
+                    icon: ArrowUpDownIcon,
+                    label: 'Reorder events',
+                    route: '/reorder-events',
+                    needsEvents: true,
+                  },
+                ] as const
+              ).map((item, i) => (
+                <View key={item.label}>
+                  {i > 0 ? (
+                    <View style={{ height: 1, backgroundColor: c.line, marginLeft: 48 }} />
+                  ) : null}
+                  <Tap
+                    onPress={() => {
+                      setShowMenu(false);
+                      if (item.needsEvents && events.length === 0) setShowNoEventsDialog(true);
+                      else router.push(item.route as any);
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: space.md,
+                      paddingHorizontal: space.lg,
+                      paddingVertical: 13,
+                    }}>
+                    <Icon as={item.icon} size={17} color={c.textMuted} />
+                    <T variant="body">{item.label}</T>
+                  </Tap>
+                </View>
+              ))}
+
+              <View style={{ height: 1, backgroundColor: c.line }} />
+
+              <Tap
+                onPress={handleExportData}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon as={DownloadIcon} size={17} color={c.textMuted} />
+                <T variant="body">Export data</T>
+              </Tap>
+              <View style={{ height: 1, backgroundColor: c.line, marginLeft: 48 }} />
+              <Tap
+                onPress={handleOpenImportDialog}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon as={UploadIcon} size={17} color={c.textMuted} />
+                <T variant="body">Import data</T>
+              </Tap>
+              <View style={{ height: 1, backgroundColor: c.line, marginLeft: 48 }} />
+              <Tap
+                onPress={() => {
+                  setShowMenu(false);
+                  setShowSampleDataDialog(true);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon as={DatabaseIcon} size={17} color={c.textMuted} />
+                <T variant="body">Load sample data</T>
+              </Tap>
+
+              <View style={{ height: 1, backgroundColor: c.line }} />
+
+              <Tap
+                onPress={() => {
+                  setShowMenu(false);
+                  setColorScheme(colorScheme === 'dark' ? 'light' : 'dark');
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon
+                  as={colorScheme === 'dark' ? SunIcon : MoonIcon}
+                  size={17}
+                  color={c.textMuted}
+                />
+                <T variant="body">{colorScheme === 'dark' ? 'Light mode' : 'Dark mode'}</T>
+              </Tap>
+              <View style={{ height: 1, backgroundColor: c.line, marginLeft: 48 }} />
+              <Tap
+                onPress={() => {
+                  setShowMenu(false);
+                  router.push('/crash-reports' as any);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon as={AlertCircleIcon} size={17} color={c.textMuted} />
+                <T variant="body">Crash reports</T>
+              </Tap>
+              <View style={{ height: 1, backgroundColor: c.line, marginLeft: 48 }} />
+              <Tap
+                onPress={() => {
+                  setShowMenu(false);
+                  setShowAboutDialog(true);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                }}>
+                <Icon as={InfoIcon} size={17} color={c.textMuted} />
+                <T variant="body" tone="muted" mono>
+                  v{Constants.expoConfig?.version || '1.0.0'} (
+                  {Constants.expoConfig?.android?.versionCode || 1})
+                </T>
+              </Tap>
+
+              <View style={{ height: 1, backgroundColor: c.line }} />
+
+              <Tap
+                onPress={() => {
+                  setShowMenu(false);
+                  setShowResetDialog(true);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingHorizontal: space.lg,
+                  paddingVertical: 13,
+                  backgroundColor: tint(c.negative, 0.06, isDark),
+                }}>
+                <Icon as={TrashIcon} size={17} color={c.negative} />
+                <T variant="body" tone="negative">
+                  Reset all data
+                </T>
+              </Tap>
+            </View>
           </>
         )}
 
-      {/* No Events Dialog */}
-      {showNoEventsDialog && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0"
-            onPress={() => setShowNoEventsDialog(false)}
-          />
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-xl font-bold mb-2 text-[#0a0a0a] dark:text-[#fafafa]">No Events Found</Text>
-            <Text className="text-[#737373] dark:text-[#a3a3a3] mb-4">
-              You need to add at least one event before accessing this feature. Tap the + button to create your first event.
-            </Text>
-            <View className="flex-row gap-3">
-              <Button
-                variant="outline"
-                onPress={() => setShowNoEventsDialog(false)}
-                className="flex-1"
-              >
-                <Text>Cancel</Text>
-              </Button>
-              <Button
-                onPress={() => {
-                  setShowNoEventsDialog(false);
-                  router.push('/add-event');
-                }}
-                className="flex-1"
-              >
-                <Text>Add Event</Text>
-              </Button>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Sample Data Confirmation Dialog */}
-      {showSampleDataDialog && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0"
-            onPress={() => setShowSampleDataDialog(false)}
-          />
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-xl font-bold mb-2 text-[#0a0a0a] dark:text-[#fafafa]">Load Sample Data?</Text>
-            <Text className="text-[#737373] dark:text-[#a3a3a3] mb-4">
-              This will add 10 sample events with tracking data for the past year (7,300 data points). This may take a minute to complete.
-            </Text>
-            <View className="flex-row gap-3">
-              <Button
-                variant="outline"
-                onPress={() => setShowSampleDataDialog(false)}
-                className="flex-1"
-              >
-                <Text>Cancel</Text>
-              </Button>
-              <Button
-                onPress={handleLoadSampleDataConfirm}
-                className="flex-1"
-              >
-                <Text>Load Sample</Text>
-              </Button>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Reset Confirmation Dialog */}
-      {showResetDialog && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0"
-            onPress={() => setShowResetDialog(false)}
-          />
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-xl font-bold mb-2 text-[#0a0a0a] dark:text-[#fafafa]">Reset All Data?</Text>
-            <Text className="text-[#737373] dark:text-[#a3a3a3] mb-4">
-              This will permanently delete all events and tracking data. This action cannot be undone.
-            </Text>
-            <View className="flex-row gap-3">
-              <Button
-                variant="outline"
-                onPress={() => setShowResetDialog(false)}
-                className="flex-1"
-              >
-                <Text>Cancel</Text>
-              </Button>
-              <Button
-                variant="destructive"
-                onPress={handleResetAllData}
-                className="flex-1"
-              >
-                <Text>Reset All</Text>
-              </Button>
-            </View>
-          </View>
-        </View>
-      )}
-
-      {/* Loading Progress Overlay */}
-      {loadingSampleData && (
-        <View className="absolute inset-0 bg-black/70 items-center justify-center p-4 z-[100]">
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-xl font-bold mb-4 text-center text-[#0a0a0a] dark:text-[#fafafa]">Loading Sample Data</Text>
-
-            {/* Progress Bar */}
-            <View className="mb-4">
-              <View className="h-3 bg-[#f5f5f5] dark:bg-[#262626] rounded-full overflow-hidden">
-                <View
-                  className="h-full bg-[#171717] dark:bg-[#fafafa] transition-all duration-300"
-                  style={{ width: `${loadingProgress}%` }}
-                />
-              </View>
-            </View>
-
-            {/* Progress Text */}
-            <Text className="text-center text-[#737373] dark:text-[#a3a3a3] mb-2">
-              {loadingProgress}% Complete
-            </Text>
-            <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
-              {loadingMessage}
-            </Text>
-
-            {/* Additional Info */}
-            <Text className="text-xs text-[#737373] dark:text-[#a3a3a3] text-center mt-4">
-              This may take a minute... Generating 7,300 data points
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {/* Calendar Dialog */}
-      {showCalendar && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0 bg-transparent"
-            onPress={() => setShowCalendar(false)}
-          />
-          <View className="w-full max-w-sm">
-            <Calendar
-              selectedDate={selectedDate}
-              onSelectDate={handleCalendarDateSelect}
-              onClose={() => setShowCalendar(false)}
-            />
-          </View>
-        </View>
-      )}
-
-      {/* Import Dialog */}
-      {showImportDialog && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0"
-            onPress={() => {
-              if (!importingData) {
-                setShowImportDialog(false);
-                setClearExisting(false);
-              }
-            }}
-          />
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-xl font-bold mb-2 text-[#0a0a0a] dark:text-[#fafafa]">Import Data</Text>
-            <Text className="text-[#737373] dark:text-[#a3a3a3] mb-4">
-              Upload a backup file to restore your events, tracking data, and settings.
-            </Text>
-
-            {!importingData ? (
-              <>
-                {/* Clear Existing Data Checkbox */}
-                <Pressable
-                  className="flex-row items-center mb-4 p-3 rounded-lg bg-[#f5f5f5]/30 dark:bg-[#262626]/30"
-                  onPress={() => setClearExisting(!clearExisting)}
-                >
-                  <View
-                    className={`w-5 h-5 rounded border-2 mr-3 items-center justify-center ${
-                      clearExisting ? 'bg-[#171717] dark:bg-[#fafafa] border-[#171717] dark:border-[#fafafa]' : 'border-[#737373] dark:border-[#a3a3a3]'
-                    }`}
-                  >
-                    {clearExisting && (
-                      <Icon as={CheckCircleIcon} className="size-3 text-[#fafafa] dark:text-[#171717]" />
-                    )}
-                  </View>
-                  <View className="flex-1">
-                    <Text className="font-medium text-[#0a0a0a] dark:text-[#fafafa]">Clear existing data</Text>
-                    <Text className="text-xs text-[#737373] dark:text-[#a3a3a3]">
-                      Delete all current events before importing
-                    </Text>
-                  </View>
-                </Pressable>
-
-                {/* File Input */}
-                <View className="mb-4">
-                  {Platform.OS === 'web' && (
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={handleImportFile}
-                      style={{ display: 'none' }}
-                      id="import-file-input"
-                    />
-                  )}
-                  <Button
-                    onPress={() => {
-                      if (Platform.OS === 'web') {
-                        // @ts-ignore - web only
-                        document.getElementById('import-file-input')?.click();
-                      } else {
-                        // On mobile, readImportFile will open document picker
-                        handleImportFile();
-                      }
-                    }}
-                    className="w-full"
-                  >
-                    <Icon as={UploadIcon} className="size-4 mr-2" />
-                    <Text>Choose File</Text>
-                  </Button>
-                </View>
-
+        {/* No Events Dialog */}
+        {showNoEventsDialog && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable className="absolute inset-0" onPress={() => setShowNoEventsDialog(false)} />
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                No Events Found
+              </Text>
+              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+                You need to add at least one event before accessing this feature. Tap the + button
+                to create your first event.
+              </Text>
+              <View className="flex-row gap-3">
                 <Button
                   variant="outline"
-                  onPress={() => {
-                    setShowImportDialog(false);
-                    setClearExisting(false);
-                  }}
-                  className="w-full"
-                >
+                  onPress={() => setShowNoEventsDialog(false)}
+                  className="flex-1">
                   <Text>Cancel</Text>
                 </Button>
-              </>
-            ) : (
-              <>
-                {/* Progress Bar */}
-                <View className="mb-4">
-                  <View className="h-3 bg-[#f5f5f5] dark:bg-[#262626] rounded-full overflow-hidden">
-                    <View
-                      className="h-full bg-[#171717] dark:bg-[#fafafa] transition-all duration-300"
-                      style={{ width: `${importProgress}%` }}
-                    />
-                  </View>
-                </View>
-
-                {/* Progress Text */}
-                <Text className="text-center text-[#737373] dark:text-[#a3a3a3] mb-2">
-                  {importProgress}% Complete
-                </Text>
-                <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
-                  {importMessage}
-                </Text>
-              </>
-            )}
-          </View>
-        </View>
-      )}
-
-      {/* Export Success Dialog */}
-      <AlertDialog open={showExportSuccessDialog} onOpenChange={setShowExportSuccessDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Export Successful</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your data has been exported successfully!
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction onPress={() => setShowExportSuccessDialog(false)}>
-              <Text>OK</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Export Error Dialog */}
-      <AlertDialog open={showExportErrorDialog} onOpenChange={setShowExportErrorDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Export Failed</AlertDialogTitle>
-            <AlertDialogDescription>
-              Failed to export data. The error has been logged. You can view crash reports from the menu.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction
-              onPress={() => {
-                setShowExportErrorDialog(false);
-                router.push('/crash-reports');
-              }}
-            >
-              <Text>View Reports</Text>
-            </AlertDialogAction>
-            <AlertDialogAction onPress={() => setShowExportErrorDialog(false)}>
-              <Text>OK</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Import Error Dialog */}
-      <AlertDialog open={showImportErrorDialog} onOpenChange={setShowImportErrorDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Import Failed</AlertDialogTitle>
-            <AlertDialogDescription>
-              Failed to import data. The error has been logged. You can view crash reports from the menu.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction
-              onPress={() => {
-                setShowImportErrorDialog(false);
-                setShowImportDialog(false);
-                router.push('/crash-reports');
-              }}
-            >
-              <Text>View Reports</Text>
-            </AlertDialogAction>
-            <AlertDialogAction onPress={() => setShowImportErrorDialog(false)}>
-              <Text>OK</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Import Success Dialog */}
-      <AlertDialog open={showImportSuccessDialog} onOpenChange={setShowImportSuccessDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Import Successful</AlertDialogTitle>
-            <AlertDialogDescription>
-              {importSuccessMessage}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction onPress={() => setShowImportSuccessDialog(false)}>
-              <Text>OK</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* About Dialog */}
-      {showAboutDialog && (
-        <View className="absolute inset-0 bg-black/50 items-center justify-center p-4 z-[100]">
-          <Pressable
-            className="absolute inset-0"
-            onPress={() => setShowAboutDialog(false)}
-          />
-          <View className="bg-white dark:bg-[#0a0a0a] border border-[#e5e5e5] dark:border-[#262626] rounded-lg p-6 max-w-md w-full">
-            <Text className="text-2xl font-bold mb-1 text-center text-[#0a0a0a] dark:text-[#fafafa]">LET</Text>
-            <Text className="text-sm text-center text-[#737373] dark:text-[#a3a3a3] mb-4">
-              Life Events Tracker
-            </Text>
-            <Text className="text-center text-[#737373] dark:text-[#a3a3a3] mb-1">
-              v{Constants.expoConfig?.version || '1.0.0'} (Build {Constants.expoConfig?.android?.versionCode || 1})
-            </Text>
-            <View className="border-t border-[#e5e5e5] dark:border-[#262626] my-4" />
-            <Text className="text-center text-[#0a0a0a] dark:text-[#fafafa] font-semibold mb-3">
-              Created by p32929
-            </Text>
-            <View className="gap-2 mb-4">
-              <View className="flex-row items-center justify-center">
-                <Text className="text-[#737373] dark:text-[#a3a3a3]">GitHub: </Text>
-                <Pressable onPress={() => Linking.openURL('https://github.com/p32929')}>
-                  <Text className="text-blue-500 underline">https://github.com/p32929</Text>
-                </Pressable>
-              </View>
-              <View className="flex-row items-center justify-center">
-                <Text className="text-[#737373] dark:text-[#a3a3a3]">Portfolio: </Text>
-                <Pressable onPress={() => Linking.openURL('https://p32929.github.io')}>
-                  <Text className="text-blue-500 underline">https://p32929.github.io</Text>
-                </Pressable>
-              </View>
-              <View className="flex-row items-center justify-center">
-                <Text className="text-[#737373] dark:text-[#a3a3a3]">Repository: </Text>
-                <Pressable onPress={() => Linking.openURL('https://github.com/p32929/let')}>
-                  <Text className="text-blue-500 underline">https://github.com/p32929/let</Text>
-                </Pressable>
+                <Button
+                  onPress={() => {
+                    setShowNoEventsDialog(false);
+                    router.push('/add-event');
+                  }}
+                  className="flex-1">
+                  <Text>Add Event</Text>
+                </Button>
               </View>
             </View>
-            <Button
-              variant="outline"
-              onPress={() => setShowAboutDialog(false)}
-              className="w-full"
-            >
-              <Text>Close</Text>
-            </Button>
           </View>
-        </View>
-      )}
+        )}
+
+        {/* Sample Data Confirmation Dialog */}
+        {showSampleDataDialog && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable
+              className="absolute inset-0"
+              onPress={() => setShowSampleDataDialog(false)}
+            />
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                Try it with sample data?
+              </Text>
+              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+                Adds three months of a simulated life across 9 everyday events: sleep, mood,
+                exercise, coffee, drinks, eating out, screen time and where you worked. It has
+                office days, weekends, a payday and an off week, so the findings have something real
+                to find. Takes a few seconds.
+              </Text>
+              <View className="flex-row gap-3">
+                <Button
+                  variant="outline"
+                  onPress={() => setShowSampleDataDialog(false)}
+                  className="flex-1">
+                  <Text>Cancel</Text>
+                </Button>
+                <Button onPress={handleLoadSampleDataConfirm} className="flex-1">
+                  <Text>Load Sample</Text>
+                </Button>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Reset Confirmation Dialog */}
+        {showResetDialog && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable className="absolute inset-0" onPress={() => setShowResetDialog(false)} />
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                Reset All Data?
+              </Text>
+              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+                This will permanently delete all events and tracking data. This action cannot be
+                undone.
+              </Text>
+              <View className="flex-row gap-3">
+                <Button
+                  variant="outline"
+                  onPress={() => setShowResetDialog(false)}
+                  className="flex-1">
+                  <Text>Cancel</Text>
+                </Button>
+                <Button variant="destructive" onPress={handleResetAllData} className="flex-1">
+                  <Text>Reset All</Text>
+                </Button>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Loading Progress Overlay */}
+        {loadingSampleData && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/70 p-4">
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-4 text-center text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                Loading Sample Data
+              </Text>
+
+              {/* Progress Bar */}
+              <View className="mb-4">
+                <View className="h-3 overflow-hidden rounded-full bg-[#f5f5f5] dark:bg-[#262626]">
+                  <View
+                    className="h-full bg-[#171717] transition-all duration-300 dark:bg-[#fafafa]"
+                    style={{ width: `${loadingProgress}%` }}
+                  />
+                </View>
+              </View>
+
+              {/* Progress Text */}
+              <Text className="mb-2 text-center text-[#737373] dark:text-[#a3a3a3]">
+                {loadingProgress}% Complete
+              </Text>
+              <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+                {loadingMessage}
+              </Text>
+
+              {/* Additional Info */}
+              <Text className="mt-4 text-center text-xs text-[#737373] dark:text-[#a3a3a3]">
+                Generating three months of history
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Calendar Dialog */}
+        {showCalendar && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable
+              className="absolute inset-0 bg-transparent"
+              onPress={() => setShowCalendar(false)}
+            />
+            <View className="w-full max-w-sm">
+              <Calendar
+                selectedDate={selectedDate}
+                onSelectDate={handleCalendarDateSelect}
+                onClose={() => setShowCalendar(false)}
+              />
+            </View>
+          </View>
+        )}
+
+        {/* Import Dialog */}
+        {showImportDialog && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable
+              className="absolute inset-0"
+              onPress={() => {
+                if (!importingData) {
+                  setShowImportDialog(false);
+                  setClearExisting(false);
+                }
+              }}
+            />
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-2 text-xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                Import Data
+              </Text>
+              <Text className="mb-4 text-[#737373] dark:text-[#a3a3a3]">
+                Upload a backup file to restore your events, tracking data, and settings.
+              </Text>
+
+              {!importingData ? (
+                <>
+                  {/* Clear Existing Data Checkbox */}
+                  <Pressable
+                    className="mb-4 flex-row items-center rounded-lg bg-[#f5f5f5]/30 p-3 dark:bg-[#262626]/30"
+                    onPress={() => setClearExisting(!clearExisting)}>
+                    <View
+                      className={`mr-3 h-5 w-5 items-center justify-center rounded border-2 ${
+                        clearExisting
+                          ? 'border-[#171717] bg-[#171717] dark:border-[#fafafa] dark:bg-[#fafafa]'
+                          : 'border-[#737373] dark:border-[#a3a3a3]'
+                      }`}>
+                      {clearExisting && (
+                        <Icon
+                          as={CheckCircleIcon}
+                          className="size-3 text-[#fafafa] dark:text-[#171717]"
+                        />
+                      )}
+                    </View>
+                    <View className="flex-1">
+                      <Text className="font-medium text-[#0a0a0a] dark:text-[#fafafa]">
+                        Clear existing data
+                      </Text>
+                      <Text className="text-xs text-[#737373] dark:text-[#a3a3a3]">
+                        Delete all current events before importing
+                      </Text>
+                    </View>
+                  </Pressable>
+
+                  {/* File Input */}
+                  <View className="mb-4">
+                    {Platform.OS === 'web' && (
+                      <input
+                        type="file"
+                        accept=".json"
+                        onChange={handleImportFile}
+                        style={{ display: 'none' }}
+                        id="import-file-input"
+                      />
+                    )}
+                    <Button
+                      onPress={() => {
+                        if (Platform.OS === 'web') {
+                          // @ts-ignore - web only
+                          document.getElementById('import-file-input')?.click();
+                        } else {
+                          // On mobile, readImportFile will open document picker
+                          handleImportFile();
+                        }
+                      }}
+                      className="w-full">
+                      <Icon as={UploadIcon} className="mr-2 size-4" />
+                      <Text>Choose File</Text>
+                    </Button>
+                  </View>
+
+                  <Button
+                    variant="outline"
+                    onPress={() => {
+                      setShowImportDialog(false);
+                      setClearExisting(false);
+                    }}
+                    className="w-full">
+                    <Text>Cancel</Text>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {/* Progress Bar */}
+                  <View className="mb-4">
+                    <View className="h-3 overflow-hidden rounded-full bg-[#f5f5f5] dark:bg-[#262626]">
+                      <View
+                        className="h-full bg-[#171717] transition-all duration-300 dark:bg-[#fafafa]"
+                        style={{ width: `${importProgress}%` }}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Progress Text */}
+                  <Text className="mb-2 text-center text-[#737373] dark:text-[#a3a3a3]">
+                    {importProgress}% Complete
+                  </Text>
+                  <Text className="text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+                    {importMessage}
+                  </Text>
+                </>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* Export Success Dialog */}
+        <AlertDialog open={showExportSuccessDialog} onOpenChange={setShowExportSuccessDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Export Successful</AlertDialogTitle>
+              <AlertDialogDescription>
+                Your data has been exported successfully!
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction onPress={() => setShowExportSuccessDialog(false)}>
+                <Text>OK</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Export Error Dialog */}
+        <AlertDialog open={showExportErrorDialog} onOpenChange={setShowExportErrorDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Export Failed</AlertDialogTitle>
+              <AlertDialogDescription>
+                Failed to export data. The error has been logged. You can view crash reports from
+                the menu.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction
+                onPress={() => {
+                  setShowExportErrorDialog(false);
+                  router.push('/crash-reports');
+                }}>
+                <Text>View Reports</Text>
+              </AlertDialogAction>
+              <AlertDialogAction onPress={() => setShowExportErrorDialog(false)}>
+                <Text>OK</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Import Error Dialog */}
+        <AlertDialog open={showImportErrorDialog} onOpenChange={setShowImportErrorDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Import Failed</AlertDialogTitle>
+              <AlertDialogDescription>
+                Failed to import data. The error has been logged. You can view crash reports from
+                the menu.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction
+                onPress={() => {
+                  setShowImportErrorDialog(false);
+                  setShowImportDialog(false);
+                  router.push('/crash-reports');
+                }}>
+                <Text>View Reports</Text>
+              </AlertDialogAction>
+              <AlertDialogAction onPress={() => setShowImportErrorDialog(false)}>
+                <Text>OK</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Import Success Dialog */}
+        <AlertDialog open={showImportSuccessDialog} onOpenChange={setShowImportSuccessDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Import Successful</AlertDialogTitle>
+              <AlertDialogDescription>{importSuccessMessage}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogAction onPress={() => setShowImportSuccessDialog(false)}>
+                <Text>OK</Text>
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* About Dialog */}
+        {showAboutDialog && (
+          <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
+            <Pressable className="absolute inset-0" onPress={() => setShowAboutDialog(false)} />
+            <View className="w-full max-w-md rounded-lg border border-[#e5e5e5] bg-white p-6 dark:border-[#262626] dark:bg-[#0a0a0a]">
+              <Text className="mb-1 text-center text-2xl font-bold text-[#0a0a0a] dark:text-[#fafafa]">
+                LET
+              </Text>
+              <Text className="mb-4 text-center text-sm text-[#737373] dark:text-[#a3a3a3]">
+                Life Events Tracker
+              </Text>
+              <Text className="mb-1 text-center text-[#737373] dark:text-[#a3a3a3]">
+                v{Constants.expoConfig?.version || '1.0.0'} (Build{' '}
+                {Constants.expoConfig?.android?.versionCode || 1})
+              </Text>
+              <View className="my-4 border-t border-[#e5e5e5] dark:border-[#262626]" />
+              <Text className="mb-3 text-center font-semibold text-[#0a0a0a] dark:text-[#fafafa]">
+                Created by p32929
+              </Text>
+              <View className="mb-4 gap-2">
+                <View className="flex-row items-center justify-center">
+                  <Text className="text-[#737373] dark:text-[#a3a3a3]">GitHub: </Text>
+                  <Pressable onPress={() => Linking.openURL('https://github.com/p32929')}>
+                    <Text className="text-blue-500 underline">https://github.com/p32929</Text>
+                  </Pressable>
+                </View>
+                <View className="flex-row items-center justify-center">
+                  <Text className="text-[#737373] dark:text-[#a3a3a3]">Portfolio: </Text>
+                  <Pressable onPress={() => Linking.openURL('https://p32929.github.io')}>
+                    <Text className="text-blue-500 underline">https://p32929.github.io</Text>
+                  </Pressable>
+                </View>
+                <View className="flex-row items-center justify-center">
+                  <Text className="text-[#737373] dark:text-[#a3a3a3]">Repository: </Text>
+                  <Pressable onPress={() => Linking.openURL('https://github.com/p32929/let')}>
+                    <Text className="text-blue-500 underline">https://github.com/p32929/let</Text>
+                  </Pressable>
+                </View>
+              </View>
+              <Button
+                variant="outline"
+                onPress={() => setShowAboutDialog(false)}
+                className="w-full">
+                <Text>Close</Text>
+              </Button>
+            </View>
+          </View>
+        )}
       </View>
     </>
   );
