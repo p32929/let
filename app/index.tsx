@@ -522,7 +522,9 @@ export default function HomeScreen() {
             </Tap>
           </View>
 
-          <View style={{ flexDirection: 'row', gap: 6 }}>
+          {/* Swipe the day row left or right to change week. */}
+          <GestureDetector gesture={panGesture}>
+          <Animated.View style={[{ flexDirection: 'row', gap: 6 }, animatedStyle]}>
             {weekDays.map((day) => {
               const dateStr = formatDate(day);
               const selected = dateStr === selectedDateStr;
@@ -585,7 +587,8 @@ export default function HomeScreen() {
                 </Tap>
               );
             })}
-          </View>
+          </Animated.View>
+          </GestureDetector>
         </View>
 
         {/* The selected day's events */}
@@ -892,8 +895,7 @@ export default function HomeScreen() {
                 }}>
                 <Icon as={InfoIcon} size={17} color={c.textMuted} />
                 <T variant="body" tone="muted" mono>
-                  v{Constants.expoConfig?.version || '1.0.0'} (
-                  {Constants.expoConfig?.android?.versionCode || 1})
+                  v{Constants.expoConfig?.version ?? ''}
                 </T>
               </Tap>
 
@@ -1269,8 +1271,10 @@ export default function HomeScreen() {
                 Life Events Tracker
               </Text>
               <Text className="mb-1 text-center text-[#566074] dark:text-[#A2AABB]">
-                v{Constants.expoConfig?.version || '1.0.0'} (Build{' '}
-                {Constants.expoConfig?.android?.versionCode || 1})
+                Version {Constants.expoConfig?.version ?? ''}
+                {Constants.expoConfig?.android?.versionCode
+                  ? ` (build ${Constants.expoConfig.android.versionCode})`
+                  : ''}
               </Text>
               <View className="my-4 border-t border-[#E2E5EC] dark:border-[#252B3A]" />
               <Text className="mb-3 text-center font-semibold text-[#121826] dark:text-[#ECEFF6]">
