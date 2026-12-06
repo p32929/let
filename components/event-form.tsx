@@ -39,6 +39,12 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
   const [values, setValues] = React.useState(initial);
   const [submitting, setSubmitting] = React.useState(false);
   const [touched, setTouched] = React.useState(false);
+  // Colour grid fills the row: as many columns as fit at ~40px, then each swatch
+  // grows so the row ends exactly at the right edge.
+  const [gridW, setGridW] = React.useState(0);
+  const GAP = 8;
+  const cols = Math.max(4, Math.floor((gridW + GAP) / (40 + GAP)));
+  const swatch = gridW ? (gridW - GAP * (cols - 1)) / cols : 38;
   React.useEffect(() => setValues(initial), [initial.name, initial.type, initial.unit, initial.color]);
 
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) =>
@@ -219,7 +225,9 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
 
       <View>
         {label('Colour')}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View
+          onLayout={(e) => setGridW(Math.floor(e.nativeEvent.layout.width))}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
           {colors.map((color) => {
             const chosen = values.color.toLowerCase() === color.toLowerCase();
             return (
@@ -230,16 +238,16 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
                 accessibilityState={{ checked: chosen }}
                 accessibilityLabel={`Colour ${color}`}
                 style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 19,
+                  width: swatch,
+                  height: swatch,
+                  borderRadius: swatch / 2,
                   backgroundColor: color,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderWidth: 3,
                   borderColor: chosen ? c.bg : color,
                   ...(chosen ? { outlineWidth: 2, outlineColor: color, outlineStyle: 'solid' } : null),
-                  transform: [{ scale: chosen ? 1.08 : 1 }],
+                  transform: [{ scale: chosen ? 0.92 : 1 }],
                 }}>
                 {chosen ? <Icon as={CheckIcon} size={18} color="#FFFFFF" /> : null}
               </Tap>
