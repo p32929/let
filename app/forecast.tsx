@@ -27,6 +27,8 @@ export default function ForecastScreen() {
   const { c, isDark } = useTheme();
   const [forecasts, setForecasts] = React.useState<EventForecast[] | null>(null);
   const [selected, setSelected] = React.useState(0);
+  // A tapped square in Past vs predicted: which event and which cell.
+  const [cell, setCell] = React.useState<{ id: number; i: number } | null>(null);
 
   React.useEffect(() => {
     if (events.length === 0) {
@@ -206,57 +208,93 @@ export default function ForecastScreen() {
             {/* Past vs predicted */}
             <View>
               <T variant="heading">Past vs predicted</T>
+              <T variant="caption" tone="muted">Darker means more, or more likely. Tap a square to see that day.</T>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.xs }}>
                 <T variant="caption" tone="muted">
-                  Last 14 days
+                  ← Last 14 days
                 </T>
                 <T variant="caption" tone="muted">
-                  Next 14 days
+                  Next 14 days →
                 </T>
               </View>
             </View>
             <View style={{ ...surface, padding: space.lg, gap: space.md }}>
               {ready.map((f) => {
                 const max = Math.max(1, ...f.past.map((p) => p.value ?? 0));
+                const unit = f.event.unit ? ` ${f.event.unit}` : '';
+                const picked = cell?.id === f.event.id ? cell.i : null;
+                const readout = (() => {
+                  if (picked === null) return null;
+                  if (picked < f.past.length) {
+                    const p = f.past[picked];
+                    const v =
+                      p.value === null
+                        ? 'not answered'
+                        : f.event.type === 'boolean'
+                          ? p.value
+                            ? 'Yes'
+                            : 'No'
+                          : `${p.value}${unit}`;
+                    return `${format(parseISO(p.date), 'EEE d MMM')}: ${v}`;
+                  }
+                  const k = picked - f.past.length;
+                  return `${format(parseISO(f.days[k].date), 'EEE d MMM')}: likely ${headline(f, k)}`;
+                })();
+                const square = (key: string, i: number, style: object) => (
+                  <Tap
+                    key={key}
+                    onPress={() => setCell(picked === i ? null : { id: f.event.id, i })}
+                    accessibilityLabel={`${f.event.name}, day ${i + 1}`}
+                    style={{
+                      flex: 1,
+                      height: 18,
+                      borderRadius: 4,
+                      ...style,
+                      ...(picked === i ? { borderWidth: 2, borderColor: c.text, borderStyle: 'solid' } : null),
+                    }}>
+                    {null}
+                  </Tap>
+                );
                 return (
                   <View key={f.event.id}>
                     <T variant="caption" numberOfLines={1} style={{ marginBottom: 4 }}>
                       {f.event.name}
                     </T>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                      {f.past.map((p) => (
-                        <View
-                          key={p.date}
-                          style={{
-                            flex: 1,
-                            height: 14,
-                            borderRadius: 3,
-                            // Not answered: an empty outline. A "no" or 0: a faint fill.
-                            backgroundColor:
-                              p.value === null
-                                ? 'transparent'
-                                : tint(f.event.color, 0.15 + 0.85 * (p.value / max), isDark),
-                            borderWidth: p.value === null ? 1 : 0,
-                            borderColor: c.lineStrong,
-                            borderStyle: 'dashed',
-                          }}
-                        />
-                      ))}
-                      <View style={{ width: 2, height: 18, marginHorizontal: 3, backgroundColor: c.text }} />
-                      {f.days.map((d) => (
-                        <View
-                          key={d.date}
-                          style={{
-                            flex: 1,
-                            height: 14,
-                            borderRadius: 3,
-                            borderWidth: 1,
-                            borderColor: f.event.color,
-                            backgroundColor: tint(f.event.color, d.probability, isDark),
-                          }}
-                        />
-                      ))}
+                      {f.past.map((p, i) =>
+                        square(p.date, i, {
+                          // Not answered: an empty outline. A "no" or 0: a faint fill.
+                          backgroundColor:
+                            p.value === null ? 'transparent' : tint(f.event.color, 0.15 + 0.85 * (p.value / max), isDark),
+                          borderWidth: p.value === null ? 1 : 0,
+                          borderColor: c.lineStrong,
+                          borderStyle: 'dashed',
+                        })
+                      )}
+                      <View style={{ width: 2, height: 22, marginHorizontal: 3, backgroundColor: c.text }} />
+                      {f.days.map((d, k) =>
+                        square(d.date, f.past.length + k, {
+                          borderWidth: 1,
+                          borderColor: f.event.color,
+                          backgroundColor: tint(f.event.color, d.probability, isDark),
+                        })
+                      )}
                     </View>
+                    {readout ? (
+                      <View
+                        style={{
+                          marginTop: 6,
+                          alignSelf: 'flex-start',
+                          paddingHorizontal: space.md,
+                          paddingVertical: 4,
+                          borderRadius: radius.pill,
+                          backgroundColor: tint(f.event.color, isDark ? 0.3 : 0.16, isDark),
+                        }}>
+                        <T variant="caption" style={{ fontWeight: '600' }}>
+                          {readout}
+                        </T>
+                      </View>
+                    ) : null}
                   </View>
                 );
               })}

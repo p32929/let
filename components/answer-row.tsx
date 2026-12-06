@@ -63,6 +63,9 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
         ? `${trimNumber(num)}${event.unit ? ` ${event.unit}` : ''}`
         : 'Answered';
 
+  // Idle controls take a soft shade of the event's own colour.
+  const soft = tint(event.color, isDark ? 0.22 : 0.12, isDark);
+
   const pill = (label: string, chosen: boolean, onPress: () => void, glyph: typeof CheckIcon, fill: string) => (
     <Tap
       onPress={onPress}
@@ -75,10 +78,8 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
         gap: 4,
         height: 38,
         paddingHorizontal: 12,
-        borderRadius: radius.control,
-        backgroundColor: chosen ? fill : c.surfaceAlt,
-        borderWidth: 1,
-        borderColor: chosen ? fill : c.line,
+        borderRadius: radius.pill,
+        backgroundColor: chosen ? fill : soft,
       }}>
       <Icon as={glyph} size={15} color={chosen ? '#FFFFFF' : c.textMuted} />
       <T variant="bodyStrong" style={{ fontSize: 14, color: chosen ? '#FFFFFF' : c.textMuted }}>
@@ -99,7 +100,7 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
         borderRadius: 13,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: c.surfaceAlt,
+        backgroundColor: soft,
       }}>
       <Icon as={XIcon} size={13} color={c.textMuted} />
     </Tap>
@@ -126,10 +127,10 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
             borderRadius: radius.control,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: tint(event.color, isDark ? 0.28 : 0.16, isDark),
+            backgroundColor: answered ? event.color : tint(event.color, isDark ? 0.28 : 0.16, isDark),
             marginRight: space.md,
           }}>
-          <Icon as={TYPE_ICON[event.type]} size={18} color={event.color} />
+          <Icon as={TYPE_ICON[event.type]} size={18} color={answered ? '#FFFFFF' : event.color} />
         </View>
 
         <View style={{ flex: 1, paddingRight: space.sm }}>
@@ -167,10 +168,8 @@ export function AnswerRow({ event, value, onAnswer }: AnswerRowProps) {
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: c.surfaceAlt,
-                borderRadius: radius.control,
-                borderWidth: 1,
-                borderColor: c.line,
+                backgroundColor: soft,
+                borderRadius: radius.pill,
                 height: 40,
               }}>
               <Tap

@@ -31,15 +31,15 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 
 const SAMPLE_EVENTS = [
-  { name: 'Sleep', type: 'number' as const, unit: 'hours', color: '#2563EB' },
-  { name: 'Slept well', type: 'boolean' as const, color: '#4F46E5' },
-  { name: 'Exercised', type: 'boolean' as const, color: '#16A34A' },
-  { name: 'Mood', type: 'number' as const, unit: 'out of 10', color: '#CA8A04' },
-  { name: 'Coffees', type: 'number' as const, unit: 'cups', color: '#EA580C' },
-  { name: 'Alcohol', type: 'number' as const, unit: 'drinks', color: '#9333EA' },
-  { name: 'Screen time', type: 'number' as const, unit: 'hours', color: '#64748B' },
-  { name: 'Ate out', type: 'boolean' as const, color: '#DB2777' },
-  { name: 'Worked from', type: 'string' as const, color: '#0D9488' },
+  { name: 'Sleep', type: 'number' as const, unit: 'hours', color: '#3b82f6' },
+  { name: 'Slept well', type: 'boolean' as const, color: '#8b5cf6' },
+  { name: 'Exercised', type: 'boolean' as const, color: '#22c55e' },
+  { name: 'Mood', type: 'number' as const, unit: 'out of 10', color: '#f59e0b' },
+  { name: 'Coffees', type: 'number' as const, unit: 'cups', color: '#f97316' },
+  { name: 'Alcohol', type: 'number' as const, unit: 'drinks', color: '#ef4444' },
+  { name: 'Screen time', type: 'number' as const, unit: 'hours', color: '#0ea5e9' },
+  { name: 'Ate out', type: 'boolean' as const, color: '#ec4899' },
+  { name: 'Worked from', type: 'string' as const, color: '#14b8a6' },
 ];
 
 /**

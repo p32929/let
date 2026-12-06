@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import * as React from 'react';
 import { createEvent } from '@/db/operations/events';
 import { useEventsStore } from '@/lib/stores/events-store';
-import { EVENT_COLORS } from '@/lib/design/tokens';
+import { EVENT_COLOR_DEFAULTS } from '@/lib/design/tokens';
 import { EventForm, type EventFormValues } from '@/components/event-form';
 import { goBack } from '@/lib/navigation';
 import { logError } from '@/lib/error-tracker';
@@ -10,9 +10,9 @@ import { logError } from '@/lib/error-tracker';
 export default function AddEventScreen() {
   const { events, refreshEvents } = useEventsStore();
   // Start on a colour no event uses yet, so new events look different by default.
-  const used = new Set(events.map((e) => e.color));
+  const used = new Set(events.map((e) => e.color.toLowerCase()));
   const initial = React.useMemo<EventFormValues>(
-    () => ({ name: '', type: 'boolean', unit: '', color: EVENT_COLORS.find((c) => !used.has(c)) ?? EVENT_COLORS[0] }),
+    () => ({ name: '', type: 'boolean', unit: '', color: EVENT_COLOR_DEFAULTS.find((c) => !used.has(c)) ?? EVENT_COLOR_DEFAULTS[0] }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );

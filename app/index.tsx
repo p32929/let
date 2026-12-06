@@ -548,10 +548,10 @@ export default function HomeScreen() {
                     alignItems: 'center',
                     paddingTop: space.sm,
                     paddingBottom: space.sm,
-                    borderRadius: radius.control,
+                    borderRadius: 22,
                     backgroundColor: selected ? c.accent : c.surface,
-                    borderWidth: 1,
-                    borderColor: selected ? c.accent : today ? c.accent : c.line,
+                    borderWidth: today && !selected ? 2 : 0,
+                    borderColor: c.accent,
                     opacity: isFuture ? 0.35 : 1,
                   }}>
                   <T
@@ -572,7 +572,7 @@ export default function HomeScreen() {
                       width: 18,
                       height: 4,
                       borderRadius: 2,
-                      backgroundColor: selected ? tint(c.accentText, 0.3, isDark) : c.line,
+                      backgroundColor: selected ? tint(c.accentText, 0.3, isDark) : c.surfaceAlt,
                       overflow: 'hidden',
                     }}>
                     <View
@@ -604,43 +604,56 @@ export default function HomeScreen() {
           }}
           showsVerticalScrollIndicator={false}
           bottomOffset={20}>
-          <View style={{ marginBottom: space.lg }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'flex-end',
-                justifyContent: 'space-between',
-              }}>
+          {/* Day header: a tonal hero card, Material 3 Expressive style. */}
+          <View
+            style={{
+              marginBottom: space.lg,
+              padding: space.lg,
+              borderRadius: 28,
+              backgroundColor: c.accentSoft,
+            }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
               <View style={{ flex: 1 }}>
-                <T variant="title">
+                <T variant="display" style={{ color: c.accentOnSoft, fontSize: 30, lineHeight: 36 }}>
                   {isToday(selectedDate) ? 'Today' : formatDate(selectedDate, 'EEEE')}
                 </T>
-                <T variant="caption" tone="muted">
+                <T variant="caption" style={{ color: c.accentOnSoft, opacity: 0.8 }}>
                   {formatDate(selectedDate, 'EEEE, MMMM d, yyyy')}
                 </T>
               </View>
               {events.length > 0 ? (
-                <T variant="caption" tone="muted">
-                  <T variant="bodyStrong" style={{ fontSize: 13 }}>
-                    {dayValues.size}
-                  </T>{' '}
-                  of {events.length} answered
-                </T>
+                <View
+                  style={{
+                    minWidth: 76,
+                    height: 76,
+                    borderRadius: 38,
+                    paddingHorizontal: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: dayValues.size >= events.length ? c.positive : c.accent,
+                  }}>
+                  <T variant="title" style={{ color: dayValues.size >= events.length ? '#FFFFFF' : c.accentText }}>
+                    {dayValues.size}/{events.length}
+                  </T>
+                  <T variant="micro" style={{ color: dayValues.size >= events.length ? '#FFFFFF' : c.accentText, opacity: 0.85 }}>
+                    answered
+                  </T>
+                </View>
               ) : null}
             </View>
             {events.length > 0 ? (
               <View
                 style={{
                   marginTop: space.md,
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor: c.line,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: c.surface,
                   overflow: 'hidden',
                 }}>
                 <View
                   style={{
-                    height: 6,
-                    borderRadius: 3,
+                    height: 10,
+                    borderRadius: 5,
                     width: `${Math.round((dayValues.size / events.length) * 100)}%`,
                     backgroundColor: dayValues.size >= events.length ? c.positive : c.accent,
                   }}
@@ -927,11 +940,11 @@ export default function HomeScreen() {
         {showNoEventsDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowNoEventsDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-2 text-xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 No Events Found
               </Text>
-              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-4 text-[#534432] dark:text-[#D8C3AB]">
                 You need to add at least one event before accessing this feature. Tap the + button
                 to create your first event.
               </Text>
@@ -962,11 +975,11 @@ export default function HomeScreen() {
               className="absolute inset-0"
               onPress={() => setShowSampleDataDialog(false)}
             />
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-2 text-xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 Try it with sample data?
               </Text>
-              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-4 text-[#534432] dark:text-[#D8C3AB]">
                 Adds three months of a simulated life across 9 everyday events: sleep, mood,
                 exercise, coffee, drinks, eating out, screen time and where you worked. It has
                 office days, weekends, a payday and an off week, so the findings have something real
@@ -991,11 +1004,11 @@ export default function HomeScreen() {
         {showResetDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowResetDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-2 text-xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 Reset All Data?
               </Text>
-              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-4 text-[#534432] dark:text-[#D8C3AB]">
                 This will permanently delete all events and tracking data. This action cannot be
                 undone.
               </Text>
@@ -1017,31 +1030,31 @@ export default function HomeScreen() {
         {/* Loading Progress Overlay */}
         {loadingSampleData && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/70 p-4">
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-4 text-center text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-4 text-center text-xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 Loading Sample Data
               </Text>
 
               {/* Progress Bar */}
               <View className="mb-4">
-                <View className="h-3 overflow-hidden rounded-full bg-[#EEF0F5] dark:bg-[#1C2130]">
+                <View className="h-3 overflow-hidden rounded-full bg-[#F6E6D5] dark:bg-[#3C3328]">
                   <View
-                    className="h-full bg-[#4F46E5] transition-all duration-300 dark:bg-[#8B8CF8]"
+                    className="h-full bg-[#665395] transition-all duration-300 dark:bg-[#D0BCFF]"
                     style={{ width: `${loadingProgress}%` }}
                   />
                 </View>
               </View>
 
               {/* Progress Text */}
-              <Text className="mb-2 text-center text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-2 text-center text-[#534432] dark:text-[#D8C3AB]">
                 {loadingProgress}% Complete
               </Text>
-              <Text className="text-center text-sm text-[#566074] dark:text-[#A2AABB]">
+              <Text className="text-center text-sm text-[#534432] dark:text-[#D8C3AB]">
                 {loadingMessage}
               </Text>
 
               {/* Additional Info */}
-              <Text className="mt-4 text-center text-xs text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mt-4 text-center text-xs text-[#534432] dark:text-[#D8C3AB]">
                 Generating three months of history
               </Text>
             </View>
@@ -1077,11 +1090,11 @@ export default function HomeScreen() {
                 }
               }}
             />
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-2 text-xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-2 text-xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 Import Data
               </Text>
-              <Text className="mb-4 text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-4 text-[#534432] dark:text-[#D8C3AB]">
                 Upload a backup file to restore your events, tracking data, and settings.
               </Text>
 
@@ -1089,26 +1102,26 @@ export default function HomeScreen() {
                 <>
                   {/* Clear Existing Data Checkbox */}
                   <Pressable
-                    className="mb-4 flex-row items-center rounded-lg bg-[#EEF0F5]/30 p-3 dark:bg-[#1C2130]/30"
+                    className="mb-4 flex-row items-center rounded-lg bg-[#F6E6D5]/30 p-3 dark:bg-[#3C3328]/30"
                     onPress={() => setClearExisting(!clearExisting)}>
                     <View
                       className={`mr-3 h-5 w-5 items-center justify-center rounded border-2 ${
                         clearExisting
-                          ? 'border-[#4F46E5] bg-[#4F46E5] dark:border-[#8B8CF8] dark:bg-[#8B8CF8]'
-                          : 'border-[#8A92A3] dark:border-[#6C7488]'
+                          ? 'border-[#665395] bg-[#665395] dark:border-[#D0BCFF] dark:bg-[#D0BCFF]'
+                          : 'border-[#85745F] dark:border-[#A08E78]'
                       }`}>
                       {clearExisting && (
                         <Icon
                           as={CheckCircleIcon}
-                          className="size-3 text-[#FFFFFF] dark:text-[#0B0E14]"
+                          className="size-3 text-[#FFFFFF] dark:text-[#191209]"
                         />
                       )}
                     </View>
                     <View className="flex-1">
-                      <Text className="font-medium text-[#121826] dark:text-[#ECEFF6]">
+                      <Text className="font-medium text-[#221A10] dark:text-[#F0E0CF]">
                         Clear existing data
                       </Text>
-                      <Text className="text-xs text-[#566074] dark:text-[#A2AABB]">
+                      <Text className="text-xs text-[#534432] dark:text-[#D8C3AB]">
                         Delete all current events before importing
                       </Text>
                     </View>
@@ -1155,19 +1168,19 @@ export default function HomeScreen() {
                 <>
                   {/* Progress Bar */}
                   <View className="mb-4">
-                    <View className="h-3 overflow-hidden rounded-full bg-[#EEF0F5] dark:bg-[#1C2130]">
+                    <View className="h-3 overflow-hidden rounded-full bg-[#F6E6D5] dark:bg-[#3C3328]">
                       <View
-                        className="h-full bg-[#4F46E5] transition-all duration-300 dark:bg-[#8B8CF8]"
+                        className="h-full bg-[#665395] transition-all duration-300 dark:bg-[#D0BCFF]"
                         style={{ width: `${importProgress}%` }}
                       />
                     </View>
                   </View>
 
                   {/* Progress Text */}
-                  <Text className="mb-2 text-center text-[#566074] dark:text-[#A2AABB]">
+                  <Text className="mb-2 text-center text-[#534432] dark:text-[#D8C3AB]">
                     {importProgress}% Complete
                   </Text>
-                  <Text className="text-center text-sm text-[#566074] dark:text-[#A2AABB]">
+                  <Text className="text-center text-sm text-[#534432] dark:text-[#D8C3AB]">
                     {importMessage}
                   </Text>
                 </>
@@ -1263,38 +1276,38 @@ export default function HomeScreen() {
         {showAboutDialog && (
           <View className="absolute inset-0 z-[100] items-center justify-center bg-black/50 p-4">
             <Pressable className="absolute inset-0" onPress={() => setShowAboutDialog(false)} />
-            <View className="w-full max-w-md rounded-lg border border-[#E2E5EC] bg-white p-6 dark:border-[#252B3A] dark:bg-[#141822]">
-              <Text className="mb-1 text-center text-2xl font-bold text-[#121826] dark:text-[#ECEFF6]">
+            <View className="w-full max-w-md rounded-lg border border-[#F3E5D6] bg-white p-6 dark:border-[#31291E] dark:bg-[#261E14]">
+              <Text className="mb-1 text-center text-2xl font-bold text-[#221A10] dark:text-[#F0E0CF]">
                 LET
               </Text>
-              <Text className="mb-4 text-center text-sm text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-4 text-center text-sm text-[#534432] dark:text-[#D8C3AB]">
                 Life Events Tracker
               </Text>
-              <Text className="mb-1 text-center text-[#566074] dark:text-[#A2AABB]">
+              <Text className="mb-1 text-center text-[#534432] dark:text-[#D8C3AB]">
                 Version {Constants.expoConfig?.version ?? ''}
                 {Constants.expoConfig?.android?.versionCode
                   ? ` (build ${Constants.expoConfig.android.versionCode})`
                   : ''}
               </Text>
-              <View className="my-4 border-t border-[#E2E5EC] dark:border-[#252B3A]" />
-              <Text className="mb-3 text-center font-semibold text-[#121826] dark:text-[#ECEFF6]">
+              <View className="my-4 border-t border-[#F3E5D6] dark:border-[#31291E]" />
+              <Text className="mb-3 text-center font-semibold text-[#221A10] dark:text-[#F0E0CF]">
                 Created by p32929
               </Text>
               <View className="mb-4 gap-2">
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#566074] dark:text-[#A2AABB]">GitHub: </Text>
+                  <Text className="text-[#534432] dark:text-[#D8C3AB]">GitHub: </Text>
                   <Pressable onPress={() => Linking.openURL('https://github.com/p32929')}>
                     <Text className="text-blue-500 underline">https://github.com/p32929</Text>
                   </Pressable>
                 </View>
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#566074] dark:text-[#A2AABB]">Portfolio: </Text>
+                  <Text className="text-[#534432] dark:text-[#D8C3AB]">Portfolio: </Text>
                   <Pressable onPress={() => Linking.openURL('https://p32929.github.io')}>
                     <Text className="text-blue-500 underline">https://p32929.github.io</Text>
                   </Pressable>
                 </View>
                 <View className="flex-row items-center justify-center">
-                  <Text className="text-[#566074] dark:text-[#A2AABB]">Repository: </Text>
+                  <Text className="text-[#534432] dark:text-[#D8C3AB]">Repository: </Text>
                   <Pressable onPress={() => Linking.openURL('https://github.com/p32929/let')}>
                     <Text className="text-blue-500 underline">https://github.com/p32929/let</Text>
                   </Pressable>

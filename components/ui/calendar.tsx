@@ -79,7 +79,7 @@ export function Calendar({ selectedDate, onSelectDate, onClose }: CalendarProps)
   const days = getDaysInMonth(currentMonth);
 
   return (
-    <View className="bg-white dark:bg-[#141822] rounded-lg p-4 border border-[#E2E5EC] dark:border-[#252B3A]">
+    <View className="bg-white dark:bg-[#261E14] rounded-lg p-4 border border-[#F3E5D6] dark:border-[#31291E]">
       {/* Header */}
       <View className="flex-row items-center justify-between mb-4">
         <Button
@@ -90,7 +90,7 @@ export function Calendar({ selectedDate, onSelectDate, onClose }: CalendarProps)
         >
           <Icon as={ChevronLeftIcon} className="size-5" />
         </Button>
-        <Text className="text-lg font-semibold text-[#121826] dark:text-[#ECEFF6]">
+        <Text className="text-lg font-semibold text-[#221A10] dark:text-[#F0E0CF]">
           {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
         </Text>
         <Button
@@ -107,7 +107,7 @@ export function Calendar({ selectedDate, onSelectDate, onClose }: CalendarProps)
       <View className="flex-row mb-2">
         {dayNames.map((day) => (
           <View key={day} className="flex-1 items-center">
-            <Text className="text-xs text-[#566074] dark:text-[#A2AABB] font-medium">{day}</Text>
+            <Text className="text-xs text-[#534432] dark:text-[#D8C3AB] font-medium">{day}</Text>
           </View>
         ))}
       </View>
@@ -130,19 +130,19 @@ export function Calendar({ selectedDate, onSelectDate, onClose }: CalendarProps)
                   onPress={() => handleSelectDate(date)}
                   className={`flex-1 aspect-square items-center justify-center rounded-lg ${
                     selected
-                      ? 'bg-[#4F46E5] dark:bg-[#8B8CF8]'
+                      ? 'bg-[#665395] dark:bg-[#D0BCFF]'
                       : today
-                        ? 'bg-[#EEF0F5] dark:bg-[#1C2130]'
+                        ? 'bg-[#F6E6D5] dark:bg-[#3C3328]'
                         : ''
                   }`}
                 >
                   <Text
                     className={`text-sm ${
                       selected
-                        ? 'text-[#FFFFFF] dark:text-[#0B0E14] font-bold'
+                        ? 'text-[#FFFFFF] dark:text-[#191209] font-bold'
                         : today
-                          ? 'text-[#121826] dark:text-[#ECEFF6] font-semibold'
-                          : 'text-[#121826] dark:text-[#ECEFF6]'
+                          ? 'text-[#221A10] dark:text-[#F0E0CF] font-semibold'
+                          : 'text-[#221A10] dark:text-[#F0E0CF]'
                     }`}
                   >
                     {date.getDate()}

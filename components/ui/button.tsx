@@ -14,28 +14,28 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: cn(
-          'bg-[#4F46E5] dark:bg-[#8B8CF8] active:bg-[#4F46E5]/90 dark:active:bg-[#8B8CF8]/90 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-[#4F46E5]/90 dark:hover:bg-[#8B8CF8]/90' })
+          'bg-[#665395] dark:bg-[#D0BCFF] active:bg-[#665395]/90 dark:active:bg-[#D0BCFF]/90 shadow-sm shadow-black/5',
+          Platform.select({ web: 'hover:bg-[#665395]/90 dark:hover:bg-[#D0BCFF]/90' })
         ),
         destructive: cn(
-          'bg-[#DC2626] dark:bg-[#F87171] active:bg-[#DC2626]/90 dark:active:bg-[#F87171]/90 shadow-sm shadow-black/5',
+          'bg-[#BA1A1A] dark:bg-[#FFB4AB] active:bg-[#BA1A1A]/90 dark:active:bg-[#FFB4AB]/90 shadow-sm shadow-black/5',
           Platform.select({
-            web: 'hover:bg-[#DC2626]/90 dark:hover:bg-[#F87171]/90',
+            web: 'hover:bg-[#BA1A1A]/90 dark:hover:bg-[#FFB4AB]/90',
           })
         ),
         outline: cn(
-          'border-[#E2E5EC] dark:border-[#252B3A] bg-white dark:bg-[#141822] active:bg-[#EEF0F5] dark:active:bg-[#1C2130] border shadow-sm shadow-black/5',
+          'border-[#F3E5D6] dark:border-[#31291E] bg-white dark:bg-[#261E14] active:bg-[#F6E6D5] dark:active:bg-[#3C3328] border shadow-sm shadow-black/5',
           Platform.select({
-            web: 'hover:bg-[#EEF0F5] dark:hover:bg-[#1C2130]',
+            web: 'hover:bg-[#F6E6D5] dark:hover:bg-[#3C3328]',
           })
         ),
         secondary: cn(
-          'bg-[#EEF0F5] dark:bg-[#1C2130] active:bg-[#EEF0F5]/80 dark:active:bg-[#1C2130]/80 shadow-sm shadow-black/5',
-          Platform.select({ web: 'hover:bg-[#EEF0F5]/80 dark:hover:bg-[#1C2130]/80' })
+          'bg-[#F6E6D5] dark:bg-[#3C3328] active:bg-[#F6E6D5]/80 dark:active:bg-[#3C3328]/80 shadow-sm shadow-black/5',
+          Platform.select({ web: 'hover:bg-[#F6E6D5]/80 dark:hover:bg-[#3C3328]/80' })
         ),
         ghost: cn(
-          'active:bg-[#EEF0F5] dark:active:bg-[#1C2130]',
-          Platform.select({ web: 'hover:bg-[#EEF0F5] dark:hover:bg-[#1C2130]' })
+          'active:bg-[#F6E6D5] dark:active:bg-[#3C3328]',
+          Platform.select({ web: 'hover:bg-[#F6E6D5] dark:hover:bg-[#3C3328]' })
         ),
         link: '',
       },
@@ -61,16 +61,16 @@ const buttonTextVariants = cva(
   {
     variants: {
       variant: {
-        default: 'text-[#FFFFFF] dark:text-[#0B0E14]',
+        default: 'text-[#FFFFFF] dark:text-[#191209]',
         destructive: 'text-white',
         outline: cn(
-          'text-[#121826] dark:text-[#ECEFF6] group-active:text-[#121826] dark:group-active:text-[#FFFFFF]',
-          Platform.select({ web: 'group-hover:text-[#121826] dark:group-hover:text-[#FFFFFF]' })
+          'text-[#221A10] dark:text-[#F0E0CF] group-active:text-[#221A10] dark:group-active:text-[#FFFFFF]',
+          Platform.select({ web: 'group-hover:text-[#221A10] dark:group-hover:text-[#FFFFFF]' })
         ),
-        secondary: 'text-[#121826] dark:text-[#ECEFF6]',
-        ghost: 'text-[#121826] dark:text-[#ECEFF6] group-active:text-[#121826] dark:group-active:text-[#FFFFFF]',
+        secondary: 'text-[#221A10] dark:text-[#F0E0CF]',
+        ghost: 'text-[#221A10] dark:text-[#F0E0CF] group-active:text-[#221A10] dark:group-active:text-[#FFFFFF]',
         link: cn(
-          'text-[#121826] dark:text-[#ECEFF6] group-active:underline',
+          'text-[#221A10] dark:text-[#F0E0CF] group-active:underline',
           Platform.select({ web: 'underline-offset-4 hover:underline group-hover:underline' })
         ),
       },

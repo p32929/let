@@ -45,7 +45,8 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
     setValues((v) => ({ ...v, [key]: value }));
   const nameMissing = values.name.trim() === '';
   // A colour from an older version stays available next to the new set.
-  const colors = EVENT_COLORS.includes(values.color as any) ? [...EVENT_COLORS] : [values.color, ...EVENT_COLORS];
+  const known = EVENT_COLORS.some((x) => x === values.color.toLowerCase());
+  const colors: string[] = known ? [...EVENT_COLORS] : [values.color, ...EVENT_COLORS];
 
   const submit = async () => {
     setTouched(true);
@@ -218,9 +219,9 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
 
       <View>
         {label('Colour')}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {colors.map((color) => {
-            const chosen = values.color === color;
+            const chosen = values.color.toLowerCase() === color.toLowerCase();
             return (
               <Tap
                 key={color}
@@ -229,9 +230,9 @@ export function EventForm({ initial, submitLabel, typeLocked, onSubmit, onCancel
                 accessibilityState={{ checked: chosen }}
                 accessibilityLabel={`Colour ${color}`}
                 style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 21,
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
                   backgroundColor: color,
                   alignItems: 'center',
                   justifyContent: 'center',

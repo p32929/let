@@ -16,14 +16,14 @@ import { useColorScheme } from 'nativewind';
  */
 
 export const radius = {
-  /** Cards, sheets, any surface holding content. */
-  surface: 16,
+  /** Cards, sheets, any surface holding content. Material 3 Expressive large shape. */
+  surface: 24,
   /** Buttons, inputs, segmented controls. */
-  control: 12,
+  control: 18,
   /** Chips and anything that reads as a token. */
   pill: 999,
   /** Inline markers, bars, swatches. */
-  tight: 6,
+  tight: 8,
 } as const;
 
 export const space = {
@@ -58,24 +58,31 @@ export const type = {
 } as const;
 
 export interface Palette {
-  /** Page background. */
+  /** Page background (M3 surface). */
   bg: string;
-  /** Raised surface sitting on bg. */
+  /** Cards sitting on bg. */
   surface: string;
-  /** Surface one step further up, for nested blocks. */
+  /** Nested blocks, tracks, idle controls (M3 surfaceContainerHigh). */
   surfaceAlt: string;
-  /** Hairline. */
+  /** Soft edge, close to the card colour so cards read as tonal, not outlined. */
   line: string;
-  /** Stronger hairline for emphasis. */
+  /** Visible edge (M3 outlineVariant). */
   lineStrong: string;
   text: string;
   textMuted: string;
   textFaint: string;
-  /** The single accent. */
+  /** M3 primary and its container. */
   accent: string;
   accentSoft: string;
   accentText: string;
-  /** Inverted fill for primary actions. */
+  /** Text on accentSoft. */
+  accentOnSoft: string;
+  /** M3 secondary and tertiary containers, for colourful highlights. */
+  secondarySoft: string;
+  onSecondarySoft: string;
+  tertiary: string;
+  tertiarySoft: string;
+  onTertiarySoft: string;
   inverse: string;
   inverseText: string;
   positive: string;
@@ -83,63 +90,80 @@ export interface Palette {
   caution: string;
 }
 
-// A calm, cool neutral with one indigo accent. Event colours carry the data,
-// so the chrome stays quiet and never competes with them.
+// Material 3 Expressive scheme (material-color-utilities SchemeExpressive,
+// seed #FF8F00): violet primary, olive secondary, amber tertiary, warm neutrals.
 const light: Palette = {
-  bg: '#F5F6FA',
+  bg: '#FFF8F4',
   surface: '#FFFFFF',
-  surfaceAlt: '#EEF0F5',
-  line: '#E2E5EC',
-  lineStrong: '#CBD0DB',
-  text: '#121826',
-  textMuted: '#566074',
-  textFaint: '#8A92A3',
-  accent: '#4F46E5',
-  accentSoft: '#ECEBFD',
+  surfaceAlt: '#F6E6D5',
+  line: '#F3E5D6',
+  lineStrong: '#D8C3AB',
+  text: '#221A10',
+  textMuted: '#534432',
+  textFaint: '#85745F',
+  accent: '#665395',
+  accentSoft: '#E9DDFF',
   accentText: '#FFFFFF',
-  inverse: '#121826',
-  inverseText: '#FFFFFF',
-  positive: '#15803D',
-  negative: '#DC2626',
-  caution: '#B45309',
+  accentOnSoft: '#4E3B7C',
+  secondarySoft: '#EDE4AA',
+  onSecondarySoft: '#4D481C',
+  tertiary: '#79591B',
+  tertiarySoft: '#FFDEAB',
+  onTertiarySoft: '#5F4102',
+  inverse: '#382F24',
+  inverseText: '#FEEEDD',
+  positive: '#2E7D32',
+  negative: '#BA1A1A',
+  caution: '#79591B',
 };
 
 const dark: Palette = {
-  bg: '#0B0E14',
-  surface: '#141822',
-  surfaceAlt: '#1C2130',
-  line: '#252B3A',
-  lineStrong: '#353C4F',
-  text: '#ECEFF6',
-  textMuted: '#A2AABB',
-  textFaint: '#6C7488',
-  accent: '#8B8CF8',
-  accentSoft: '#1F2148',
-  accentText: '#0B0E14',
-  inverse: '#ECEFF6',
-  inverseText: '#0B0E14',
-  positive: '#4ADE80',
-  negative: '#F87171',
-  caution: '#FBBF24',
+  bg: '#191209',
+  surface: '#261E14',
+  surfaceAlt: '#3C3328',
+  line: '#31291E',
+  lineStrong: '#534432',
+  text: '#F0E0CF',
+  textMuted: '#D8C3AB',
+  textFaint: '#A08E78',
+  accent: '#D0BCFF',
+  accentSoft: '#4E3B7C',
+  accentText: '#372464',
+  accentOnSoft: '#E9DDFF',
+  secondarySoft: '#4D481C',
+  onSecondarySoft: '#EDE4AA',
+  tertiary: '#ECC078',
+  tertiarySoft: '#5F4102',
+  onTertiarySoft: '#FFDEAB',
+  inverse: '#F0E0CF',
+  inverseText: '#382F24',
+  positive: '#81C995',
+  negative: '#FFB4AB',
+  caution: '#ECC078',
 };
 
 /**
- * Event colours: twelve clearly different hues that read well on both themes.
- * No near-duplicates, so two events never look alike.
+ * Event colours: the full set from v1.1 (11 hue families, 4 shades each),
+ * so every event can have its own colour.
  */
 export const EVENT_COLORS = [
-  '#4F46E5', // indigo
-  '#2563EB', // blue
-  '#0891B2', // cyan
-  '#0D9488', // teal
-  '#16A34A', // green
-  '#65A30D', // lime
-  '#CA8A04', // amber
-  '#EA580C', // orange
-  '#DC2626', // red
-  '#DB2777', // pink
-  '#9333EA', // purple
-  '#64748B', // slate
+  '#ef4444', '#dc2626', '#b91c1c', '#991b1b',
+  '#f97316', '#ea580c', '#c2410c', '#9a3412',
+  '#f59e0b', '#eab308', '#ca8a04', '#a16207',
+  '#84cc16', '#65a30d', '#22c55e', '#16a34a',
+  '#10b981', '#059669', '#14b8a6', '#0d9488',
+  '#06b6d4', '#0891b2', '#0ea5e9', '#0284c7',
+  '#3b82f6', '#2563eb', '#1d4ed8', '#1e40af',
+  '#6366f1', '#4f46e5', '#8b5cf6', '#7c3aed',
+  '#a855f7', '#9333ea', '#d946ef', '#c026d3',
+  '#ec4899', '#db2777', '#f43f5e', '#e11d48',
+  '#71717a', '#52525b', '#3f3f46', '#27272a',
+] as const;
+
+/** Default picks for new events: one bright shade per family, so new events differ. */
+export const EVENT_COLOR_DEFAULTS = [
+  '#3b82f6', '#22c55e', '#f97316', '#a855f7', '#ec4899', '#06b6d4',
+  '#eab308', '#ef4444', '#14b8a6', '#6366f1', '#84cc16', '#d946ef',
 ] as const;
 
 export const palettes = { light, dark };
@@ -156,7 +180,7 @@ export function useTheme() {
  * variants or relying on opacity, which stacks unpredictably.
  */
 export function tint(hex: string, amount: number, isDark: boolean): string {
-  const base = isDark ? 12 : 255;
+  const base = isDark ? 25 : 255;
   const m = hex.replace('#', '');
   const full =
     m.length === 3

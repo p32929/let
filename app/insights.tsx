@@ -2,39 +2,16 @@ import * as React from 'react';
 import { View, ScrollView, Dimensions, InteractionManager } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { format, parseISO } from 'date-fns';
-import {
-  CheckCircle2Icon,
-  AlertTriangleIcon,
-  XCircleIcon,
-  InfoIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  ChevronLeftIcon,
-  FlaskConicalIcon,
-  CopyIcon,
-  ArrowUpIcon,
-  ArrowDownIcon,
-  RotateCcwIcon,
-} from 'lucide-react-native';
+import { FlaskConicalIcon, CopyIcon, ChevronRightIcon } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Icon } from '@/components/ui/icon';
 import { useEventsStore } from '@/lib/stores/events-store';
-import { T, Surface, Tap, Empty, Rule, useTheme, radius, space } from '@/lib/design/primitives';
+import { T, Surface, Tap, Empty, useTheme, radius, space } from '@/lib/design/primitives';
 import { tint } from '@/lib/design/tokens';
-import { MultiTimeline, type SeriesInput } from '@/components/charts/multi-timeline';
-import { DriverBars } from '@/components/charts/driver-bars';
+import { EventChart } from '@/components/charts/event-chart';
 import { FindingCard } from '@/components/findings/finding-card';
 import { logError } from '@/lib/error-tracker';
-import {
-  loadPanel,
-  analyzeTarget,
-  futureDates,
-  MIN_OBSERVED_DAYS,
-  type Panel,
-  type TargetAnalysis,
-  type Verdict,
-} from '@/lib/prediction';
+import { loadPanel, MIN_OBSERVED_DAYS, type Panel } from '@/lib/prediction';
 import {
   minePatterns,
   type MiningResult,
@@ -42,10 +19,6 @@ import {
   TIER_BLURB,
 } from '@/lib/prediction/patterns';
 import { trackingStreak } from '@/lib/prediction/overview';
-
-/** Days of history drawn behind the projection. */
-const HISTORY_DAYS = 45;
-const HORIZON = 14;
 
 /**
  * Everything the app has worked out, on one page.
@@ -65,20 +38,11 @@ export default function InsightsScreen() {
 
   const [panel, setPanel] = React.useState<Panel | null>(null);
   const [loading, setLoading] = React.useState(true);
-  const [analyses, setAnalyses] = React.useState<Map<number, TargetAnalysis>>(new Map());
-  const [pending, setPending] = React.useState(0);
   const [mining, setMining] = React.useState<MiningResult | null>(null);
-  const [hidden, setHidden] = React.useState<Set<number>>(new Set());
-  const [selected, setSelected] = React.useState<number | null>(null);
-  const [expanded, setExpanded] = React.useState<number | null>(null);
+  const [chosen, setChosen] = React.useState<number | null>(null);
   const [filter, setFilter] = React.useState<'all' | EvidenceTier>('all');
   const [showAllFindings, setShowAllFindings] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
-
-  const modellable = React.useMemo(
-    () => events.filter((e) => e.type === 'number' || e.type === 'boolean'),
-    [events]
-  );
 
   // Opened directly (a link or a refreshed tab): load the events first instead
   // of navigating away before the app is ready.
@@ -90,17 +54,6 @@ export default function InsightsScreen() {
       void loadEvents();
     }
   }, [events.length]);
-
-  // Nine lines at once is a tangle: start with the first three events that have
-  // answers (an empty one draws no line), the rest are one tap away on the chips.
-  const seededHidden = React.useRef(false);
-  React.useEffect(() => {
-    if (seededHidden.current || events.length === 0 || !panel) return;
-    seededHidden.current = true;
-    const answered = new Set(panel.series.filter((s) => s.observedCount > 0).map((s) => s.event.id));
-    const shown = new Set([...new Set([...events.filter((e) => answered.has(e.id)), ...events])].slice(0, 3).map((e) => e.id));
-    if (events.length > 3) setHidden(new Set(events.filter((e) => !shown.has(e.id)).map((e) => e.id)));
-  }, [events, panel]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -135,141 +88,13 @@ export default function InsightsScreen() {
     };
   }, [panel]);
 
-  // Fitting every event takes a second or two in total, so they are computed
-  // one at a time with a yield between each. The chart fills in progressively
-  // instead of the screen freezing until all of them are done.
-  React.useEffect(() => {
-    if (!panel || modellable.length === 0) return;
-    let cancelled = false;
-    setAnalyses(new Map());
-    setPending(modellable.length);
-
-    const queue = [...modellable];
-    const step = () => {
-      if (cancelled) return;
-      const next = queue.shift();
-      if (!next) {
-        setPending(0);
-        return;
-      }
-      try {
-        const a = analyzeTarget(panel, next.id, { mode: 'forecast', horizon: HORIZON });
-        if (cancelled) return;
-        if (a) setAnalyses((prev) => new Map(prev).set(next.id, a));
-      } catch (e) {
-        logError(e, { action: 'Analyze target', component: 'InsightsScreen' });
-      }
-      setPending(queue.length);
-      InteractionManager.runAfterInteractions(step);
-    };
-    const task = InteractionManager.runAfterInteractions(step);
-    return () => {
-      cancelled = true;
-      task.cancel?.();
-    };
-  }, [panel, modellable]);
-
-  // --- the shared time axis -------------------------------------------------
-  const axis = React.useMemo(() => {
-    if (!panel) return { dates: [] as string[], firstFutureIndex: 0, startIndex: 0 };
-    const startIndex = Math.max(0, panel.dates.length - HISTORY_DAYS);
-    const past = panel.dates.slice(startIndex);
-    const future = futureDates(panel, HORIZON);
-    return { dates: [...past, ...future], firstFutureIndex: past.length, startIndex };
-  }, [panel]);
-
-  const series: SeriesInput[] = React.useMemo(() => {
+  // Events with answers first; the chosen one defaults to the first of those.
+  const charted = React.useMemo(() => {
     if (!panel) return [];
-    return panel.series.map((s) => {
-      const a = analyses.get(s.event.id);
-      const n = axis.dates.length;
-      const actual: (number | null)[] = new Array(n).fill(null);
-      const forecast: (number | null)[] = new Array(n).fill(null);
-      const lower: (number | null)[] = new Array(n).fill(null);
-      const upper: (number | null)[] = new Array(n).fill(null);
-      const text: (string | null)[] = new Array(n).fill(null);
-
-      for (let i = 0; i < axis.firstFutureIndex; i++) {
-        const pi = axis.startIndex + i;
-        if (!s.observed[pi]) continue;
-        actual[i] = s.values[pi];
-        text[i] = s.rawValues[pi];
-      }
-      if (a) {
-        for (const f of a.forecast) {
-          const idx = axis.dates.indexOf(f.date);
-          if (idx < 0) continue;
-          forecast[idx] = f.value;
-          lower[idx] = f.lower;
-          upper[idx] = f.upper;
-        }
-      }
-      return {
-        event: s.event,
-        actual,
-        forecast,
-        lower,
-        upper,
-        isProbability: s.event.type === 'boolean',
-        text,
-      };
-    });
-  }, [panel, analyses, axis]);
-
-  // Default the readout to tomorrow, the day people actually came to see.
-  const readoutIndex =
-    selected ?? (axis.firstFutureIndex < axis.dates.length ? axis.firstFutureIndex : null);
-  const isFuture = readoutIndex !== null && readoutIndex >= axis.firstFutureIndex;
-
-  /**
-   * Each event's long-run average and spread, so a day's value can be marked
-   * as unusually high or low. A bare number answers "what", not "is that a
-   * lot", which is the question someone opening this page actually has.
-   */
-  const norms = React.useMemo(() => {
-    const map = new Map<number, { mean: number; sd: number }>();
-    if (!panel) return map;
-    for (const s of panel.series) {
-      const vals: number[] = [];
-      for (let i = 0; i < s.values.length; i++) {
-        if (s.observed[i] && s.values[i] !== null) vals.push(s.values[i] as number);
-      }
-      if (vals.length < 5) continue;
-      const m = vals.reduce((a, b) => a + b, 0) / vals.length;
-      const sd = Math.sqrt(
-        vals.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, vals.length - 1)
-      );
-      map.set(s.event.id, { mean: m, sd });
-    }
-    return map;
+    const list = panel.series.filter((x) => x.observedCount > 0);
+    return list;
   }, [panel]);
-
-  /** How far from usual a value sits, in standard deviations. */
-  const unusualness = (eventId: number, v: number | null) => {
-    if (v === null) return 0;
-    const n = norms.get(eventId);
-    if (!n || n.sd < 1e-9) return 0;
-    return (v - n.mean) / n.sd;
-  };
-
-  const stepDay = (delta: number) => {
-    if (axis.dates.length === 0) return;
-    const base = readoutIndex ?? axis.firstFutureIndex;
-    setSelected(Math.max(0, Math.min(axis.dates.length - 1, base + delta)));
-  };
-
-  const fmtVal = (s: SeriesInput, v: number, projected = true) => {
-    if (s.isProbability) return projected ? `${Math.round(v * 100)}%` : v >= 0.5 ? 'yes' : 'no';
-    return Number.isInteger(v) ? String(v) : v.toFixed(1);
-  };
-
-  const toggle = (id: number) =>
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const current = charted.find((x) => x.event.id === chosen) ?? charted[0];
 
   const copyFindings = async () => {
     if (!mining || mining.findings.length === 0) return;
@@ -312,7 +137,13 @@ export default function InsightsScreen() {
 
       <ScrollView
         style={{ flex: 1, backgroundColor: c.bg }}
-        contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + 48 }}
+        contentContainerStyle={{
+          padding: space.lg,
+          paddingBottom: insets.bottom + 48,
+          maxWidth: 760,
+          width: '100%',
+          alignSelf: 'center',
+        }}
         showsVerticalScrollIndicator={false}>
         {loading ? (
           <Skeleton />
@@ -323,238 +154,75 @@ export default function InsightsScreen() {
           />
         ) : (
           <>
-            {/* ---- the one chart ------------------------------------------ */}
-            <Surface style={{ marginBottom: space.md }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'baseline',
-                  justifyContent: 'space-between',
-                  marginBottom: space.md,
-                }}>
-                <T variant="title">Your timeline</T>
-                <T variant="caption" tone="faint" mono>
-                  {trackingStreak(panel)}d streak
-                </T>
-              </View>
-              <MultiTimeline
-                dates={axis.dates}
-                firstFutureIndex={axis.firstFutureIndex}
-                series={series}
-                hidden={hidden}
-                onToggle={toggle}
-                selected={selected}
-                onSelect={setSelected}
-                width={screenWidth - space.lg * 4 - 2}
-              />
-              {pending > 0 ? (
-                <T variant="micro" tone="faint" style={{ marginTop: space.sm }}>
-                  Projecting… {modellable.length - pending} of {modellable.length} done
-                </T>
-              ) : null}
-            </Surface>
-
-            {/* ---- the selected day, in real units ------------------------- */}
-            {readoutIndex !== null ? (
-              <Surface style={{ marginBottom: space.md }} padded={false}>
-                <View style={{ padding: space.lg, paddingBottom: space.md }}>
-                  <View
+            {/* ---- one event at a time, in its own units ------------------- */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }}>
+              {charted.map((x) => {
+                const active = current?.event.id === x.event.id;
+                return (
+                  <Tap
+                    key={x.event.id}
+                    onPress={() => setChosen(x.event.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: space.sm,
+                      gap: 8,
+                      height: 40,
+                      paddingHorizontal: space.md + 2,
+                      borderRadius: radius.pill,
+                      backgroundColor: active ? x.event.color : tint(x.event.color, isDark ? 0.25 : 0.14, isDark),
                     }}>
-                    {/* Stepping a day at a time is far easier than hitting a
-                        1-pixel column, especially on a phone. */}
-                    <Tap
-                      onPress={() => stepDay(-1)}
-                      disabled={readoutIndex === 0}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: radius.pill,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: c.surfaceAlt,
-                      }}>
-                      <Icon as={ChevronLeftIcon} size={16} color={c.text} />
-                    </Tap>
-
-                    <View style={{ flex: 1, alignItems: 'center' }}>
-                      <T variant="heading">
-                        {format(parseISO(axis.dates[readoutIndex]), 'EEEE d MMM')}
-                      </T>
-                      <T variant="micro" tone={isFuture ? 'accent' : 'faint'} uppercase>
-                        {readoutIndex === axis.firstFutureIndex
-                          ? 'Tomorrow, projected'
-                          : isFuture
-                            ? 'Projected'
-                            : 'Recorded'}
-                      </T>
-                    </View>
-
-                    <Tap
-                      onPress={() => stepDay(1)}
-                      disabled={readoutIndex === axis.dates.length - 1}
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: radius.pill,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: c.surfaceAlt,
-                      }}>
-                      <Icon as={ChevronRightIcon} size={16} color={c.text} />
-                    </Tap>
-                  </View>
-
-                  {selected !== null && selected !== axis.firstFutureIndex ? (
-                    <Tap
-                      onPress={() => setSelected(null)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        marginTop: space.md,
-                      }}>
-                      <Icon as={RotateCcwIcon} size={12} color={c.textFaint} />
-                      <T variant="caption" tone="faint">
-                        Back to tomorrow
-                      </T>
-                    </Tap>
-                  ) : (
-                    <T
-                      variant="caption"
-                      tone="faint"
-                      style={{ marginTop: space.sm, textAlign: 'center' }}>
-                      Step with the arrows, or touch the chart for any day.
+                    {!active ? (
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: x.event.color }} />
+                    ) : null}
+                    <T variant="bodyStrong" style={{ color: active ? '#FFFFFF' : c.text }}>
+                      {x.event.name}
                     </T>
-                  )}
+                  </Tap>
+                );
+              })}
+            </ScrollView>
+
+            {current ? (
+              <Surface style={{ marginBottom: space.md }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md }}>
+                  <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: current.event.color }} />
+                  <T variant="title" style={{ flex: 1 }} numberOfLines={1}>
+                    {current.event.name}
+                  </T>
+                  <T variant="caption" tone="faint">
+                    {trackingStreak(panel)} day streak
+                  </T>
                 </View>
-
-                {series.map((s, si) => {
-                  const a = analyses.get(s.event.id);
-                  const v = isFuture ? s.forecast[readoutIndex] : s.actual[readoutIndex];
-                  const open = expanded === s.event.id;
-                  const canExplain =
-                    isFuture &&
-                    a !== undefined &&
-                    a.forecast.length > 0 &&
-                    a.verdict !== 'no-signal';
-                  const point = canExplain
-                    ? a!.forecast.find((f) => f.date === axis.dates[readoutIndex])
-                    : undefined;
-
-                  return (
-                    <View key={s.event.id}>
-                      {si > 0 ? <Rule inset={space.lg} /> : null}
-                      <Tap
-                        onPress={
-                          canExplain ? () => setExpanded(open ? null : s.event.id) : undefined
-                        }
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          paddingHorizontal: space.lg,
-                          paddingVertical: space.md,
-                          gap: space.md,
-                        }}>
-                        <View
-                          style={{
-                            width: 3,
-                            height: 26,
-                            borderRadius: 2,
-                            backgroundColor: s.event.color,
-                          }}
-                        />
-                        <View style={{ flex: 1 }}>
-                          <T variant="body" numberOfLines={1}>
-                            {s.event.name}
-                          </T>
-                          {/* How far a projection can be trusted is only
-                              relevant when a projection is what is on screen. */}
-                          {isFuture && a ? (
-                            <VerdictHint verdict={a.verdict} metrics={a.metrics} />
-                          ) : null}
-                        </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          {/* A number alone answers "what", not "is that a lot".
-                              The arrow appears only when the day sits a clear
-                              distance from this event's usual level. */}
-                          {(() => {
-                            const z = unusualness(s.event.id, v);
-                            if (Math.abs(z) < 0.9) return null;
-                            return (
-                              <Icon
-                                as={z > 0 ? ArrowUpIcon : ArrowDownIcon}
-                                size={13}
-                                color={z > 0 ? c.positive : c.negative}
-                              />
-                            );
-                          })()}
-                          <View style={{ alignItems: 'flex-end' }}>
-                            <T variant="heading" mono tone={v === null ? 'faint' : 'default'}>
-                              {v === null
-                                ? (s.text?.[readoutIndex] ?? '-')
-                                : fmtVal(s, v, isFuture)}
-                            </T>
-                            {point ? (
-                              <T variant="micro" tone="faint" mono>
-                                {fmtVal(s, point.lower)}-{fmtVal(s, point.upper)}
-                              </T>
-                            ) : null}
-                          </View>
-                        </View>
-                        {canExplain ? (
-                          <Icon
-                            as={open ? ChevronDownIcon : ChevronRightIcon}
-                            size={15}
-                            color={c.textFaint}
-                          />
-                        ) : (
-                          <View style={{ width: 15 }} />
-                        )}
-                      </Tap>
-
-                      {open && point ? (
-                        <View
-                          style={{
-                            paddingHorizontal: space.lg,
-                            paddingBottom: space.lg,
-                            backgroundColor: c.surfaceAlt,
-                            paddingTop: space.md,
-                          }}>
-                          <T
-                            variant="caption"
-                            tone="muted"
-                            style={{ marginBottom: space.lg, lineHeight: 19 }}>
-                            Your long-run average is{' '}
-                            <T variant="caption" mono>
-                              {fmtVal(s, point.baseline)}
-                            </T>
-                            . Each bar is that input's share of the gap between it and this day;
-                            they add up to the whole gap exactly.
-                          </T>
-                          <DriverBars drivers={point.drivers} isDark={isDark} limit={5} />
-                          {a?.metrics ? (
-                            <T
-                              variant="micro"
-                              tone="faint"
-                              style={{ marginTop: space.lg, lineHeight: 15 }}>
-                              Checked on {a.metrics.n} days the model never saw:{' '}
-                              {(a.metrics.skill * 100).toFixed(0)}% better than guessing your
-                              average.
-                            </T>
-                          ) : null}
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
+                <EventChart series={current} dates={panel.dates} width={Math.min(screenWidth, 760) - space.lg * 4 - 2} />
               </Surface>
             ) : null}
+
+            <Tap
+              onPress={() => router.push('/forecast')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space.md,
+                padding: space.lg,
+                borderRadius: radius.surface,
+                backgroundColor: c.accentSoft,
+                marginBottom: space.xl,
+              }}>
+              <View style={{ flex: 1 }}>
+                <T variant="bodyStrong" style={{ color: c.accentOnSoft }}>
+                  What comes next?
+                </T>
+                <T variant="caption" style={{ color: c.accentOnSoft, opacity: 0.85 }}>
+                  See the forecast for the next 14 days
+                </T>
+              </View>
+              <Icon as={ChevronRightIcon} size={20} color={c.accentOnSoft} />
+            </Tap>
 
             {/* ---- what the data says -------------------------------------- */}
             {mining && mining.findings.length > 0 ? (
@@ -692,42 +360,6 @@ export default function InsightsScreen() {
         ) : null}
       </ScrollView>
     </>
-  );
-}
-
-const VERDICT_TEXT: Record<Verdict, string> = {
-  useful: 'reliable',
-  weak: 'rough guide',
-  early: 'unvalidated',
-  'no-signal': 'no pattern found, showing your average',
-  'insufficient-data': 'too little data',
-};
-
-/** One quiet line saying how much this event's projection can be trusted. */
-function VerdictHint({
-  verdict,
-  metrics,
-}: {
-  verdict: Verdict;
-  metrics: TargetAnalysis['metrics'];
-}) {
-  const { c } = useTheme();
-  const tone =
-    verdict === 'useful'
-      ? c.positive
-      : verdict === 'weak' || verdict === 'early'
-        ? c.caution
-        : c.textFaint;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
-      <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: tone }} />
-      <T variant="micro" tone="faint">
-        {VERDICT_TEXT[verdict]}
-        {metrics && verdict !== 'no-signal' && verdict !== 'insufficient-data'
-          ? ` · ${(metrics.skill * 100).toFixed(0)}% better than guessing`
-          : ''}
-      </T>
-    </View>
   );
 }
 

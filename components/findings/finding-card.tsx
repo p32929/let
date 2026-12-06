@@ -63,68 +63,59 @@ export function FindingCard({ finding }: { finding: Finding }) {
           {finding.statement}
         </T>
 
-        {/* The number that says whether it matters */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'baseline',
-            gap: space.sm,
-            marginTop: space.md,
-            flexWrap: 'wrap',
-          }}>
-          <T
-            variant="title"
-            mono
-            // Neutral on purpose: more or less is not good or bad by itself
-            // (fewer coffees is not "bad"), so the number is not judged.
-            style={{ fontSize: 22, color: c.accent }}>
-            {finding.effectDisplay}
-          </T>
-          {finding.ciDisplay ? (
-            <T variant="caption" tone="faint" mono>
-              likely between {finding.ciDisplay.replace(' to ', ' and ')}
-            </T>
-          ) : null}
-        </View>
-
-        {/* Evidence */}
-        <View
-          style={{
-            marginTop: space.lg,
-            backgroundColor: c.surfaceAlt,
-            borderRadius: radius.control,
-            paddingVertical: space.sm,
-            paddingHorizontal: space.md,
-          }}>
-          {finding.evidence.map((row, i) => (
-            <View
-              key={i}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingVertical: 5,
-              }}>
-              <T
-                variant="caption"
-                tone="muted"
-                style={{ flex: 1, paddingRight: space.sm }}
-                numberOfLines={1}>
-                {row.label}
-              </T>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
-                <T variant="caption" mono>
-                  {row.value}
-                </T>
-                {row.n !== undefined ? (
-                  <T variant="micro" tone="faint" mono style={{ minWidth: 52, textAlign: 'right' }}>
-                    {row.n} {row.n === 1 ? 'day' : 'days'}
+        {/* The two groups side by side, as bars, so the difference is seen, not read. */}
+        {(() => {
+          const groups = finding.evidence.filter((r) => r.n !== undefined && Number.isFinite(parseFloat(r.value)));
+          const rest = finding.evidence.filter((r) => !groups.includes(r) && !r.label.startsWith('Likely'));
+          const color = finding.events[finding.events.length - 1]?.color ?? c.accent;
+          const max = Math.max(...groups.map((g) => Math.abs(parseFloat(g.value))), 1e-9);
+          return (
+            <View style={{ marginTop: space.lg, gap: space.md }}>
+              {groups.length >= 2
+                ? groups.map((g, i) => (
+                    <View key={i} style={{ gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
+                        <T variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                          {g.label} · {g.n} {g.n === 1 ? 'day' : 'days'}
+                        </T>
+                        <T variant="bodyStrong">{g.value}</T>
+                      </View>
+                      <View style={{ height: 14, borderRadius: 7, backgroundColor: c.surfaceAlt, overflow: 'hidden' }}>
+                        <View
+                          style={{
+                            width: `${Math.max(3, (Math.abs(parseFloat(g.value)) / max) * 100)}%`,
+                            height: 14,
+                            borderRadius: 7,
+                            backgroundColor: i === 0 ? color : tint(color, 0.45, isDark),
+                          }}
+                        />
+                      </View>
+                    </View>
+                  ))
+                : null}
+              {(groups.length >= 2 ? rest : finding.evidence).map((row, i) => (
+                <View key={`r${i}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.sm }}>
+                  <T variant="caption" tone="muted" style={{ flex: 1 }} numberOfLines={1}>
+                    {row.label}
                   </T>
-                ) : null}
+                  <T variant="caption">{row.value}</T>
+                </View>
+              ))}
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  paddingHorizontal: space.md,
+                  paddingVertical: 6,
+                  borderRadius: radius.pill,
+                  backgroundColor: tint(color, isDark ? 0.3 : 0.16, isDark),
+                }}>
+                <T variant="bodyStrong" style={{ color: c.text }}>
+                  Difference: {finding.effectDisplay}
+                </T>
               </View>
             </View>
-          ))}
-        </View>
+          );
+        })()}
       </View>
 
       {/* What else was true about those days. This is the follow-up question a
@@ -177,7 +168,7 @@ export function FindingCard({ finding }: { finding: Finding }) {
             </T>
           </View>
           <T variant="caption" tone="faint" mono>
-            {finding.n} days · {open ? 'hide' : 'how'}
+            {finding.n} days · {open ? 'Hide details' : 'Details'}
           </T>
         </View>
 
@@ -192,6 +183,11 @@ export function FindingCard({ finding }: { finding: Finding }) {
             <T variant="caption" tone="faint">
               Compared {finding.comparison}. Smallest group: {finding.minGroupSize} days.
             </T>
+            {finding.ciDisplay ? (
+              <T variant="caption" tone="faint">
+                The real difference is likely between {finding.ciDisplay.replace(' to ', ' and ')}.
+              </T>
+            ) : null}
           </View>
         ) : null}
       </Tap>
